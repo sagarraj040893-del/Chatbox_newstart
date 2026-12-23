@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secret 2P Chat</title>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #e2e8f0; display: flex; flex-direction: column; height: 100dvh; }
+    #login-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; padding: 20px; gap: 14px; }
+    input, button { padding: 12px; border-radius: 8px; border: none; font-size: 16px; }
+    input { background: #1e293b; color: white; width: 100%; max-width: 300px; }
+    button { background: #22c55e; color: #052e16; font-weight: bold; cursor: pointer; }
+    button.secondary { background: #334155; color: white; }
+    button.danger { background: #ef4444; color: white; }
+    #chat-screen { display: none; flex-direction: column; height: 100%; }
+    header { background: #1e293b; padding: 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    #status { font-size: 13px; color: #fbbf24; }
+    #video-box { display: none; background: #000; position: relative; height: 220px; justify-content: center; align-items: center; }
+    #remote-video { width: 100%; height: 100%; object-fit: cover; }
+    #local-video { width: 90px; height: 120px; object-fit: cover; position: absolute; bottom: 8px; right: 8px; border: 2px solid #22c55e; border-radius: 6px; }
+    #messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { max-width: 78%; padding: 8px 12px; border-radius: 12px; word-wrap: break-word; }
+    .me { align-self: flex-end; background: #22c55e; color: #052e16; }
+    .them { align-self: flex-start; background: #334155; color: white; }
+    .msg img { max-width: 100%; border-radius: 8px; margin-top: 4px; display: block; }
+    #controls { background: #1e293b; padding: 10px; display: flex; gap: 8px; align-items: center; }
+    #msg-input { flex: 1; max-width: none; }
+    .icon-btn { padding: 10px 12px; font-size: 18px; }
+  </style>
+</head>
+<body>
+
+  <!-- Login Screen -->
+  <div id="login-screen">
+    <h2>🔒 Secret Chatbox</h2>
+    <div style="display:flex; gap:10px; width:100%; max-width:300px;">
+      <button style="flex:1" onclick="joinRoom('A')">Start (Person 1)</button>
+      <button class="secondary" style="flex:1" onclick="joinRoom('B')">Join (Person 2)</button>
+    </div>
+    <small style="color:#94a3b8; text-align:center;">One taps Start, the other taps Join.</small>
+  </div>
+
+  <!-- Chat Screen -->
+  <div id="chat-screen">
+    <header>
+      <div>
+        <strong id="room-label">Secret Room</strong>
+        <div id="status">Connecting...</div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="icon-btn secondary" onclick="startCall(false)" title="Voice Call">📞</button>
+        <button class="icon-btn secondary" onclick="startCall(true)" title="Video Call">📹</button>
+        <button id="end-call-btn" class="icon-btn danger" style="display:none;" onclick="endCall()">End</button>
+      </div>
+    </header>
+
+    <div id="video-box">
+      <video id="remote-video" autoplay playsinline></video>
+      <video id="local-video" autoplay playsinline muted></video>
+    </div>
+
+    <div id="messages"></div>
+
+    <div id="controls">
+      <input type="file" id="img-input" accept="image/*" style="display:none" onchange="sendImage(event)">
+      <button class="icon-btn secondary" onclick="document.getElementById('img-input').click()">📷</button>
+      <input type="text" id="msg-input" placeholder="Type a secret message..." onkeypress="if(event.key==='Enter') sendMessage()">
+      <button onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+<script>
+  const SECRET_KEY = 'newstart2026';
+  let peer, conn, currentCall, localStream;
+  let myId, peerId;
+
+  function joinRoom(role) {
+    myId = role === 'A' ? `secret-${SECRET_KEY}-p1` : `secret-${SECRET_KEY}-p2`;
+    peerId = role === 'A' ? `secret-${SECRET_KEY}-p2` : `secret-${SECRET_KEY}-p1`;
+
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('chat-screen').style.display = 'flex';
+    document.getElementById('status').innerText = 'Waiting for other person...';
+
+    peer = new Peer(myId);
+
+    peer.on('open', () => {
+      if (role === 'B') {
+        conn = peer.connect(peerId);
+        setupConn();
+      }
+    });
+
+    peer.on('connection', (c) => {
+      conn = c;
+      setupConn();
+    });
+
+    // Incoming voice/video call
+    peer.on('call', (call) => {
+      const accept = confirm('Incoming call! Accept?');
+      if (!accept) return call.close();
+      navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+        .catch(() => navigator.mediaDevices.getUserMedia({ video: false, audio: true }))
+        .then((stream) => {
+          localStream = stream;
+          showVideo(stream);
+          call.answer(stream);
+          handleCallStream(call);
+        });
+    });
+
+    peer.on('error', (err) => {
+      document.getElementById('status').innerText = 'Status: ' + err.type;
+    });
+  }
+
+  function setupConn() {
+    conn.on('open', () => {
+      document.getElementById('status').innerText = '🟢 Connected (Encrypted P2P)';
+      document.getElementById('status').style.color = '#4ade80';
+    });
+    conn.on('data', (data) => {
+      if (data.type === 'text') addMessage(data.content, 'them');
+      if (data.type === 'image') addImage(data.content, 'them');
+    });
+    conn.on('close', () => {
+      document.getElementById('status').innerText = '🔴 Disconnected';
+      document.getElementById('status').style.color = '#f87171';
+    });
+  }
+
+  function sendMessage() {
+    const input = document.getElementById('msg-input');
+    const text = input.value.trim();
+    if (!text || !conn || !conn.open) return;
+    conn.send({ type: 'text', content: text });
+    addMessage(text, 'me');
+    input.value = '';
+  }
+
+  function sendImage(e) {
+    const file = e.target.files[0];
+    if (!file || !conn || !conn.open) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      conn.send({ type: 'image', content: reader.result });
+      addImage(reader.result, 'me');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function addMessage(text, who) {
+    const div = document.createElement('div');
+    div.className = `msg ${who}`;
+    div.innerText = text;
+    const box = document.getElementById('messages');
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function addImage(src, who) {
+    const div = document.createElement('div');
+    div.className = `msg ${who}`;
+    const img = document.createElement('img');
+    img.src = src;
+    div.appendChild(img);
+    const box = document.getElementById('messages');
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function startCall(withVideo) {
+    if (!peer || !conn || !conn.open) return alert('Wait until the other person is connected.');
+    navigator.mediaDevices.getUserMedia({ video: withVideo, audio: true })
+      .then((stream) => {
+        localStream = stream;
+        showVideo(stream);
+        const call = peer.call(peerId, stream);
+        handleCallStream(call);
+      })
+      .catch(err => alert('Camera/Mic permission denied: ' + err.message));
+  }
+
+  function showVideo(stream) {
+    document.getElementById('video-box').style.display = 'flex';
+    document.getElementById('end-call-btn').style.display = 'inline-block';
+    document.getElementById('local-video').srcObject = stream;
+  }
+
+  function handleCallStream(call) {
+    currentCall = call;
+    call.on('stream', (remoteStream) => {
+      document.getElementById('remote-video').srcObject = remoteStream;
+    });
+    call.on('close', endCall);
+  }
+
+  function endCall() {
+    if (currentCall) currentCall.close();
+    if (localStream) localStream.getTracks().forEach(t => t.stop());
+    document.getElementById('video-box').style.display = 'none';
+    document.getElementById('end-call-btn').style.display = 'none';
+  }
+</script>
+</body>
+</html>

@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quick Calc</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#111318">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ledger Calc">
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -52,9 +58,6 @@
     #text-box { flex: 1; background: #0d1015; color: #f3f4f6; border: 1px solid #262e3d; border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none; }
     .toggle-once { font-size: 11px; padding: 8px; border-radius: 8px; border: 1px solid #2d3748; background: #0d1015; color: #9ca3af; cursor: pointer; }
     .toggle-once.active { border-color: #f59e0b; color: #fbbf24; }
-
-    /* Role chooser modal inside vault before connect */
-    #role-bar { display: flex; gap: 8px; padding: 8px 14px; background: #10141c; border-bottom: 1px solid #1e2533; align-items: center; justify-content: space-between; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -101,7 +104,7 @@
           <span id="conn-dot" class="dot"></span>
           <span>Notes Sync</span>
         </div>
-        <div id="sub-status">Choose side to link</div>
+        <div id="sub-status">Auto-linking...</div>
       </div>
       <div class="hdr-actions">
         <button class="btn" onclick="startCall(false)" title="Audio">Call</button>
@@ -110,14 +113,6 @@
         <button class="btn" onclick="lockVault()" title="Lock (Esc)">Lock</button>
       </div>
     </header>
-
-    <div id="role-bar">
-      <span style="color:#9ca3af;">Session:</span>
-      <div style="display:flex; gap:6px;">
-        <button class="btn primary" onclick="connectSide('A')">Host (You)</button>
-        <button class="btn" onclick="connectSide('B')">Partner</button>
-      </div>
-    </div>
 
     <div id="video-stage">
       <video id="remote-vid" autoplay playsinline></video>
@@ -138,6 +133,7 @@
 <script>
   const ROOM_CODE = 'newstart2026';
   const UNLOCK_PIN = '2026';
+  const SLOT_IDS = [`vault-${ROOM_CODE}-s1`, `vault-${ROOM_CODE}-s2`];
 
   // --- Calculator disguise ---
   let expr = '';
@@ -182,6 +178,7 @@
   function openVault() {
     document.getElementById('calc-view').style.display = 'none';
     document.getElementById('vault-view').style.display = 'flex';
+    autoConnect();
   }
 
   function lockVault() {
@@ -190,9 +187,9 @@
     document.getElementById('calc-view').style.display = 'flex';
   }
 
-  // --- PeerJS encrypted P2P ---
+  // --- Auto-connect PeerJS P2P ---
   let peer = null, conn = null, activeCall = null, localStream = null;
-  let peerTargetId = null, viewOnce = false;
+  let mySlotId = null, peerTargetId = null, retryTimer = null, viewOnce = false;
 
   function setStatus(text, mode) {
     document.getElementById('sub-status').innerText = text;
@@ -200,29 +197,42 @@
     dot.className = 'dot ' + (mode || '');
   }
 
-  function connectSide(side) {
-    if (peer) { peer.destroy(); peer = null; }
-    const myId = side === 'A' ? `vault-${ROOM_CODE}-a` : `vault-${ROOM_CODE}-b`;
-    peerTargetId = side === 'A' ? `vault-${ROOM_CODE}-b` : `vault-${ROOM_CODE}-a`;
+  function autoConnect(preferredIndex = 0) {
+    if (peer && !peer.destroyed) {
+      if (!conn || !conn.open) dialPeer();
+      return;
+    }
+    clearInterval(retryTimer);
+    const saved = localStorage.getItem('lc_slot');
+    const order = saved === SLOT_IDS[1]
+      ? [SLOT_IDS[1], SLOT_IDS[0]]
+      : preferredIndex === 1
+        ? [SLOT_IDS[1], SLOT_IDS[0]]
+        : [SLOT_IDS[0], SLOT_IDS[1]];
 
-    setStatus('Linking...', '');
-    peer = new Peer(myId);
+    tryRegister(order, 0);
+  }
 
-    peer.on('open', () => {
-      document.getElementById('role-bar').style.display = 'none';
-      setStatus(side === 'A' ? 'Ready — waiting for partner' : 'Connecting to host...', '');
-      if (side === 'B') {
-        conn = peer.connect(peerTargetId, { reliable: true });
-        bindConn();
-      }
+  function tryRegister(order, idx) {
+    const candidateId = order[idx];
+    setStatus('Syncing...', '');
+    const p = new Peer(candidateId);
+
+    p.on('open', (id) => {
+      peer = p;
+      mySlotId = id;
+      peerTargetId = id === SLOT_IDS[0] ? SLOT_IDS[1] : SLOT_IDS[0];
+      localStorage.setItem('lc_slot', id);
+      setStatus('Waiting for sync...', '');
+      startAutoDialLoop();
     });
 
-    peer.on('connection', (incoming) => {
+    p.on('connection', (incoming) => {
       conn = incoming;
       bindConn();
     });
 
-    peer.on('call', (call) => {
+    p.on('call', (call) => {
       if (!confirm('Incoming call. Answer?')) return call.close();
       navigator.mediaDevices.getUserMedia({ video: true, audio: true })
         .catch(() => navigator.mediaDevices.getUserMedia({ video: false, audio: true }))
@@ -234,11 +244,36 @@
         });
     });
 
-    peer.on('error', (err) => setStatus('Retry: ' + err.type, 'off'));
+    p.on('error', (err) => {
+      p.destroy();
+      if (err.type === 'unavailable-id' && idx + 1 < order.length) {
+        tryRegister(order, idx + 1);
+      } else {
+        setStatus('Retrying...', 'off');
+        setTimeout(() => autoConnect(idx === 0 ? 1 : 0), 2500);
+      }
+    });
+  }
+
+  function startAutoDialLoop() {
+    clearInterval(retryTimer);
+    dialPeer();
+    retryTimer = setInterval(() => {
+      if (document.getElementById('vault-view').style.display === 'none') return;
+      if (!conn || !conn.open) dialPeer();
+    }, 3000);
+  }
+
+  function dialPeer() {
+    if (!peer || peer.destroyed || !peerTargetId) return;
+    if (conn && conn.open) return;
+    const c = peer.connect(peerTargetId, { reliable: true });
+    conn = c;
+    bindConn();
   }
 
   function bindConn() {
-    conn.on('open', () => setStatus('Direct link active', 'live'));
+    conn.on('open', () => setStatus('Connected', 'live'));
     conn.on('data', (msg) => {
       if (msg.kind === 'text') renderText(msg.body, 'hers', msg.time);
       if (msg.kind === 'photo') renderPhoto(msg.body, 'hers', msg.time, msg.once, msg.id);
@@ -247,7 +282,8 @@
         if (el) el.replaceWith(makeExpiredNote());
       }
     });
-    conn.on('close', () => setStatus('Link closed', 'off'));
+    conn.on('close', () => setStatus('Reconnecting...', 'off'));
+    conn.on('error', () => setStatus('Reconnecting...', 'off'));
   }
 
   function nowTime() {
@@ -340,6 +376,10 @@
     img.src = src;
     if (once && who === 'hers') img.classList.add('blurred');
 
+    const ts = document.createElement('div');
+    ts.className = 'ts';
+    ts.innerText = time;
+
     let opened = false;
     img.addEventListener('click', () => {
       if (!once) return;
@@ -363,17 +403,13 @@
       tag.innerText = who === 'hers' ? 'Tap to view once (6s)' : 'Sent as 1x';
       div.appendChild(tag);
     }
-
-    const ts = document.createElement('div');
-    ts.className = 'ts';
-    ts.innerText = time;
     div.appendChild(ts);
     feed.appendChild(div);
     feed.scrollTop = feed.scrollHeight;
   }
 
   function startCall(withVideo) {
-    if (!conn || !conn.open) return setStatus('Connect both sides first', 'off');
+    if (!conn || !conn.open) return setStatus('Waiting for sync...', 'off');
     navigator.mediaDevices.getUserMedia({ video: withVideo, audio: true })
       .then((stream) => {
         localStream = stream;
@@ -403,6 +439,12 @@
     if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
     document.getElementById('video-stage').style.display = 'none';
     document.getElementById('hangup-btn').style.display = 'none';
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
   }
 </script>
 </body>

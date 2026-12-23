@@ -3,206 +3,406 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Secret 2P Chat</title>
+  <title>Quick Calc</title>
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
-    body { margin: 0; background: #0f172a; color: #e2e8f0; display: flex; flex-direction: column; height: 100dvh; }
-    #login-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; padding: 20px; gap: 14px; }
-    input, button { padding: 12px; border-radius: 8px; border: none; font-size: 16px; }
-    input { background: #1e293b; color: white; width: 100%; max-width: 300px; }
-    button { background: #22c55e; color: #052e16; font-weight: bold; cursor: pointer; }
-    button.secondary { background: #334155; color: white; }
-    button.danger { background: #ef4444; color: white; }
-    #chat-screen { display: none; flex-direction: column; height: 100%; }
-    header { background: #1e293b; padding: 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
-    #status { font-size: 13px; color: #fbbf24; }
-    #video-box { display: none; background: #000; position: relative; height: 220px; justify-content: center; align-items: center; }
-    #remote-video { width: 100%; height: 100%; object-fit: cover; }
-    #local-video { width: 90px; height: 120px; object-fit: cover; position: absolute; bottom: 8px; right: 8px; border: 2px solid #22c55e; border-radius: 6px; }
-    #messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-    .msg { max-width: 78%; padding: 8px 12px; border-radius: 12px; word-wrap: break-word; }
-    .me { align-self: flex-end; background: #22c55e; color: #052e16; }
-    .them { align-self: flex-start; background: #334155; color: white; }
-    .msg img { max-width: 100%; border-radius: 8px; margin-top: 4px; display: block; }
-    #controls { background: #1e293b; padding: 10px; display: flex; gap: 8px; align-items: center; }
-    #msg-input { flex: 1; max-width: none; }
-    .icon-btn { padding: 10px 12px; font-size: 18px; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: #111318; color: #e5e7eb; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Disguise: Calculator */
+    #calc-view { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; max-width: 420px; width: 100%; margin: 0 auto; padding: 18px; gap: 12px; }
+    #calc-header { display: flex; justify-content: space-between; align-items: center; color: #6b7280; font-size: 13px; padding: 0 4px; }
+    #calc-dot { width: 10px; height: 10px; border-radius: 50%; background: #262b36; cursor: pointer; }
+    #calc-display { background: #191d26; border-radius: 14px; padding: 18px 16px; text-align: right; font-size: 36px; font-weight: 500; min-height: 78px; overflow-x: auto; white-space: nowrap; border: 1px solid #252b38; }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .c-btn { height: 62px; border-radius: 14px; border: none; font-size: 22px; font-weight: 500; background: #1f2430; color: #f3f4f6; cursor: pointer; }
+    .c-btn:active { transform: scale(0.97); }
+    .c-op { background: #283042; color: #93c5fd; }
+    .c-eq { background: #2563eb; color: #fff; }
+    .c-clear { background: #372229; color: #fca5a5; }
+
+    /* Private View */
+    #vault-view { display: none; flex-direction: column; height: 100%; background: #0d1015; }
+    header { background: #141922; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #222938; }
+    .meta { display: flex; flex-direction: column; gap: 2px; }
+    .title-row { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+    .dot.live { background: #22c55e; }
+    .dot.off { background: #ef4444; }
+    #sub-status { font-size: 11px; color: #9ca3af; }
+    .hdr-actions { display: flex; gap: 6px; }
+    .btn { border: none; border-radius: 8px; padding: 8px 10px; font-size: 13px; font-weight: 600; cursor: pointer; background: #1f2633; color: #e5e7eb; }
+    .btn.primary { background: #16a34a; color: #fff; }
+    .btn.danger { background: #dc2626; color: #fff; }
+
+    #video-stage { display: none; position: relative; height: 220px; background: #000; border-bottom: 1px solid #222938; }
+    #remote-vid { width: 100%; height: 100%; object-fit: cover; }
+    #local-vid { width: 84px; height: 116px; object-fit: cover; position: absolute; right: 10px; bottom: 10px; border-radius: 8px; border: 1.5px solid #22c55e; }
+
+    #feed { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .bubble { max-width: 78%; padding: 9px 13px; border-radius: 14px; font-size: 14px; line-height: 1.35; word-break: break-word; position: relative; }
+    .mine { align-self: flex-end; background: #1d4ed8; color: #fff; border-bottom-right-radius: 4px; }
+    .hers { align-self: flex-start; background: #1d2432; color: #f3f4f6; border-bottom-left-radius: 4px; }
+    .bubble img { display: block; max-width: 100%; border-radius: 10px; margin-top: 4px; cursor: pointer; }
+    .blurred { filter: blur(18px); }
+    .tag { font-size: 10px; opacity: 0.75; margin-top: 4px; display: block; }
+    .ts { font-size: 10px; opacity: 0.65; margin-top: 3px; text-align: right; }
+
+    #composer { background: #141922; padding: 10px; display: flex; gap: 7px; align-items: center; border-top: 1px solid #222938; }
+    #text-box { flex: 1; background: #0d1015; color: #f3f4f6; border: 1px solid #262e3d; border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none; }
+    .toggle-once { font-size: 11px; padding: 8px; border-radius: 8px; border: 1px solid #2d3748; background: #0d1015; color: #9ca3af; cursor: pointer; }
+    .toggle-once.active { border-color: #f59e0b; color: #fbbf24; }
+
+    /* Role chooser modal inside vault before connect */
+    #role-bar { display: flex; gap: 8px; padding: 8px 14px; background: #10141c; border-bottom: 1px solid #1e2533; align-items: center; justify-content: space-between; font-size: 12px; }
   </style>
 </head>
 <body>
 
-  <!-- Login Screen -->
-  <div id="login-screen">
-    <h2>🔒 Secret Chatbox</h2>
-    <div style="display:flex; gap:10px; width:100%; max-width:300px;">
-      <button style="flex:1" onclick="joinRoom('A')">Start (Person 1)</button>
-      <button class="secondary" style="flex:1" onclick="joinRoom('B')">Join (Person 2)</button>
+  <!-- Disguised Calculator Screen -->
+  <div id="calc-view">
+    <div id="calc-header">
+      <span>Ledger Calc</span>
+      <span id="calc-dot" title="Quick unlock"></span>
     </div>
-    <small style="color:#94a3b8; text-align:center;">One taps Start, the other taps Join.</small>
+    <div id="calc-display">0</div>
+    <div class="calc-grid">
+      <button class="c-btn c-clear" onclick="calcClear()">C</button>
+      <button class="c-btn c-op" onclick="calcInput('(')">(</button>
+      <button class="c-btn c-op" onclick="calcInput(')')">)</button>
+      <button class="c-btn c-op" onclick="calcInput('/')">÷</button>
+
+      <button class="c-btn" onclick="calcInput('7')">7</button>
+      <button class="c-btn" onclick="calcInput('8')">8</button>
+      <button class="c-btn" onclick="calcInput('9')">9</button>
+      <button class="c-btn c-op" onclick="calcInput('*')">×</button>
+
+      <button class="c-btn" onclick="calcInput('4')">4</button>
+      <button class="c-btn" onclick="calcInput('5')">5</button>
+      <button class="c-btn" onclick="calcInput('6')">6</button>
+      <button class="c-btn c-op" onclick="calcInput('-')">−</button>
+
+      <button class="c-btn" onclick="calcInput('1')">1</button>
+      <button class="c-btn" onclick="calcInput('2')">2</button>
+      <button class="c-btn" onclick="calcInput('3')">3</button>
+      <button class="c-btn c-op" onclick="calcInput('+')">+</button>
+
+      <button class="c-btn" onclick="calcInput('0')" style="grid-column: span 2;">0</button>
+      <button class="c-btn" onclick="calcInput('.')">.</button>
+      <button class="c-btn c-eq" onclick="calcEquals()">=</button>
+    </div>
   </div>
 
-  <!-- Chat Screen -->
-  <div id="chat-screen">
+  <!-- Hidden Chat & Call View -->
+  <div id="vault-view">
     <header>
-      <div>
-        <strong id="room-label">Secret Room</strong>
-        <div id="status">Connecting...</div>
+      <div class="meta">
+        <div class="title-row">
+          <span id="conn-dot" class="dot"></span>
+          <span>Notes Sync</span>
+        </div>
+        <div id="sub-status">Choose side to link</div>
       </div>
-      <div style="display:flex; gap:6px;">
-        <button class="icon-btn secondary" onclick="startCall(false)" title="Voice Call">📞</button>
-        <button class="icon-btn secondary" onclick="startCall(true)" title="Video Call">📹</button>
-        <button id="end-call-btn" class="icon-btn danger" style="display:none;" onclick="endCall()">End</button>
+      <div class="hdr-actions">
+        <button class="btn" onclick="startCall(false)" title="Audio">Call</button>
+        <button class="btn" onclick="startCall(true)" title="Video">Cam</button>
+        <button id="hangup-btn" class="btn danger" style="display:none;" onclick="endCall()">Stop</button>
+        <button class="btn" onclick="lockVault()" title="Lock (Esc)">Lock</button>
       </div>
     </header>
 
-    <div id="video-box">
-      <video id="remote-video" autoplay playsinline></video>
-      <video id="local-video" autoplay playsinline muted></video>
+    <div id="role-bar">
+      <span style="color:#9ca3af;">Session:</span>
+      <div style="display:flex; gap:6px;">
+        <button class="btn primary" onclick="connectSide('A')">Host (You)</button>
+        <button class="btn" onclick="connectSide('B')">Partner</button>
+      </div>
     </div>
 
-    <div id="messages"></div>
+    <div id="video-stage">
+      <video id="remote-vid" autoplay playsinline></video>
+      <video id="local-vid" autoplay playsinline muted></video>
+    </div>
 
-    <div id="controls">
-      <input type="file" id="img-input" accept="image/*" style="display:none" onchange="sendImage(event)">
-      <button class="icon-btn secondary" onclick="document.getElementById('img-input').click()">📷</button>
-      <input type="text" id="msg-input" placeholder="Type a secret message..." onkeypress="if(event.key==='Enter') sendMessage()">
-      <button onclick="sendMessage()">Send</button>
+    <div id="feed"></div>
+
+    <div id="composer">
+      <input type="file" id="photo-file" accept="image/*" style="display:none;" onchange="handlePhoto(event)">
+      <button class="btn" onclick="document.getElementById('photo-file').click()">Img</button>
+      <button id="once-toggle" class="toggle-once" onclick="toggleViewOnce()" title="View once">1x</button>
+      <input id="text-box" type="text" placeholder="Write..." autocomplete="off" onkeydown="if(event.key==='Enter') sendText()">
+      <button class="btn primary" onclick="sendText()">Send</button>
     </div>
   </div>
 
 <script>
-  const SECRET_KEY = 'newstart2026';
-  let peer, conn, currentCall, localStream;
-  let myId, peerId;
+  const ROOM_CODE = 'newstart2026';
+  const UNLOCK_PIN = '2026';
 
-  function joinRoom(role) {
-    myId = role === 'A' ? `secret-${SECRET_KEY}-p1` : `secret-${SECRET_KEY}-p2`;
-    peerId = role === 'A' ? `secret-${SECRET_KEY}-p2` : `secret-${SECRET_KEY}-p1`;
+  // --- Calculator disguise ---
+  let expr = '';
+  let dotTaps = 0, dotTimer = null;
+  const disp = document.getElementById('calc-display');
 
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('chat-screen').style.display = 'flex';
-    document.getElementById('status').innerText = 'Waiting for other person...';
+  document.getElementById('calc-dot').addEventListener('click', () => {
+    dotTaps++;
+    clearTimeout(dotTimer);
+    dotTimer = setTimeout(() => dotTaps = 0, 600);
+    if (dotTaps >= 2) { dotTaps = 0; openVault(); }
+  });
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') lockVault();
+  });
+
+  function calcInput(v) {
+    if (disp.innerText === '0' && !['+', '-', '*', '/', ')'].includes(v)) expr = '';
+    expr += v;
+    disp.innerText = expr || '0';
+  }
+  function calcClear() { expr = ''; disp.innerText = '0'; }
+  function calcEquals() {
+    if (expr.trim() === UNLOCK_PIN) {
+      expr = '';
+      disp.innerText = '0';
+      openVault();
+      return;
+    }
+    try {
+      const safe = expr.replace(/[^0-9+\-*/().]/g, '');
+      const result = Function('"use strict";return (' + safe + ')')();
+      expr = String(Number.isFinite(result) ? result : 0);
+      disp.innerText = expr;
+    } catch {
+      disp.innerText = 'Err';
+      expr = '';
+    }
+  }
+
+  function openVault() {
+    document.getElementById('calc-view').style.display = 'none';
+    document.getElementById('vault-view').style.display = 'flex';
+  }
+
+  function lockVault() {
+    endCall();
+    document.getElementById('vault-view').style.display = 'none';
+    document.getElementById('calc-view').style.display = 'flex';
+  }
+
+  // --- PeerJS encrypted P2P ---
+  let peer = null, conn = null, activeCall = null, localStream = null;
+  let peerTargetId = null, viewOnce = false;
+
+  function setStatus(text, mode) {
+    document.getElementById('sub-status').innerText = text;
+    const dot = document.getElementById('conn-dot');
+    dot.className = 'dot ' + (mode || '');
+  }
+
+  function connectSide(side) {
+    if (peer) { peer.destroy(); peer = null; }
+    const myId = side === 'A' ? `vault-${ROOM_CODE}-a` : `vault-${ROOM_CODE}-b`;
+    peerTargetId = side === 'A' ? `vault-${ROOM_CODE}-b` : `vault-${ROOM_CODE}-a`;
+
+    setStatus('Linking...', '');
     peer = new Peer(myId);
 
     peer.on('open', () => {
-      if (role === 'B') {
-        conn = peer.connect(peerId);
-        setupConn();
+      document.getElementById('role-bar').style.display = 'none';
+      setStatus(side === 'A' ? 'Ready — waiting for partner' : 'Connecting to host...', '');
+      if (side === 'B') {
+        conn = peer.connect(peerTargetId, { reliable: true });
+        bindConn();
       }
     });
 
-    peer.on('connection', (c) => {
-      conn = c;
-      setupConn();
+    peer.on('connection', (incoming) => {
+      conn = incoming;
+      bindConn();
     });
 
-    // Incoming voice/video call
     peer.on('call', (call) => {
-      const accept = confirm('Incoming call! Accept?');
-      if (!accept) return call.close();
+      if (!confirm('Incoming call. Answer?')) return call.close();
       navigator.mediaDevices.getUserMedia({ video: true, audio: true })
         .catch(() => navigator.mediaDevices.getUserMedia({ video: false, audio: true }))
         .then((stream) => {
           localStream = stream;
-          showVideo(stream);
+          mountVideo(stream);
           call.answer(stream);
-          handleCallStream(call);
+          bindCall(call);
         });
     });
 
-    peer.on('error', (err) => {
-      document.getElementById('status').innerText = 'Status: ' + err.type;
-    });
+    peer.on('error', (err) => setStatus('Retry: ' + err.type, 'off'));
   }
 
-  function setupConn() {
-    conn.on('open', () => {
-      document.getElementById('status').innerText = '🟢 Connected (Encrypted P2P)';
-      document.getElementById('status').style.color = '#4ade80';
+  function bindConn() {
+    conn.on('open', () => setStatus('Direct link active', 'live'));
+    conn.on('data', (msg) => {
+      if (msg.kind === 'text') renderText(msg.body, 'hers', msg.time);
+      if (msg.kind === 'photo') renderPhoto(msg.body, 'hers', msg.time, msg.once, msg.id);
+      if (msg.kind === 'opened') {
+        const el = document.querySelector(`[data-photo-id="${msg.id}"]`);
+        if (el) el.replaceWith(makeExpiredNote());
+      }
     });
-    conn.on('data', (data) => {
-      if (data.type === 'text') addMessage(data.content, 'them');
-      if (data.type === 'image') addImage(data.content, 'them');
-    });
-    conn.on('close', () => {
-      document.getElementById('status').innerText = '🔴 Disconnected';
-      document.getElementById('status').style.color = '#f87171';
-    });
+    conn.on('close', () => setStatus('Link closed', 'off'));
   }
 
-  function sendMessage() {
-    const input = document.getElementById('msg-input');
-    const text = input.value.trim();
-    if (!text || !conn || !conn.open) return;
-    conn.send({ type: 'text', content: text });
-    addMessage(text, 'me');
+  function nowTime() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function toggleViewOnce() {
+    viewOnce = !viewOnce;
+    document.getElementById('once-toggle').classList.toggle('active', viewOnce);
+  }
+
+  function sendText() {
+    const input = document.getElementById('text-box');
+    const body = input.value.trim();
+    if (!body || !conn || !conn.open) return;
+    const time = nowTime();
+    conn.send({ kind: 'text', body, time });
+    renderText(body, 'mine', time);
     input.value = '';
   }
 
-  function sendImage(e) {
+  function compressImage(file, maxSide = 1280, quality = 0.78) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > height && width > maxSide) {
+            height = Math.round((height * maxSide) / width);
+            width = maxSide;
+          } else if (height > maxSide) {
+            width = Math.round((width * maxSide) / height);
+            height = maxSide;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handlePhoto(e) {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file || !conn || !conn.open) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      conn.send({ type: 'image', content: reader.result });
-      addImage(reader.result, 'me');
-    };
-    reader.readAsDataURL(file);
+    const body = await compressImage(file);
+    const id = 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const once = viewOnce;
+    const time = nowTime();
+    conn.send({ kind: 'photo', body, time, once, id });
+    renderPhoto(body, 'mine', time, once, id);
+    if (viewOnce) toggleViewOnce();
   }
 
-  function addMessage(text, who) {
+  function renderText(text, who, time) {
+    const feed = document.getElementById('feed');
     const div = document.createElement('div');
-    div.className = `msg ${who}`;
+    div.className = `bubble ${who}`;
     div.innerText = text;
-    const box = document.getElementById('messages');
-    box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
+    const ts = document.createElement('div');
+    ts.className = 'ts';
+    ts.innerText = time;
+    div.appendChild(ts);
+    feed.appendChild(div);
+    feed.scrollTop = feed.scrollHeight;
   }
 
-  function addImage(src, who) {
+  function makeExpiredNote() {
+    const span = document.createElement('span');
+    span.className = 'tag';
+    span.innerText = 'Opened & cleared';
+    return span;
+  }
+
+  function renderPhoto(src, who, time, once, id) {
+    const feed = document.getElementById('feed');
     const div = document.createElement('div');
-    div.className = `msg ${who}`;
+    div.className = `bubble ${who}`;
+    div.dataset.photoId = id;
+
     const img = document.createElement('img');
     img.src = src;
+    if (once && who === 'hers') img.classList.add('blurred');
+
+    let opened = false;
+    img.addEventListener('click', () => {
+      if (!once) return;
+      if (who === 'hers' && !opened) {
+        opened = true;
+        img.classList.remove('blurred');
+        if (conn && conn.open) conn.send({ kind: 'opened', id });
+        setTimeout(() => {
+          if (div.isConnected) {
+            img.remove();
+            div.insertBefore(makeExpiredNote(), ts);
+          }
+        }, 6000);
+      }
+    });
+
     div.appendChild(img);
-    const box = document.getElementById('messages');
-    box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
+    if (once) {
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.innerText = who === 'hers' ? 'Tap to view once (6s)' : 'Sent as 1x';
+      div.appendChild(tag);
+    }
+
+    const ts = document.createElement('div');
+    ts.className = 'ts';
+    ts.innerText = time;
+    div.appendChild(ts);
+    feed.appendChild(div);
+    feed.scrollTop = feed.scrollHeight;
   }
 
   function startCall(withVideo) {
-    if (!peer || !conn || !conn.open) return alert('Wait until the other person is connected.');
+    if (!conn || !conn.open) return setStatus('Connect both sides first', 'off');
     navigator.mediaDevices.getUserMedia({ video: withVideo, audio: true })
       .then((stream) => {
         localStream = stream;
-        showVideo(stream);
-        const call = peer.call(peerId, stream);
-        handleCallStream(call);
+        mountVideo(stream);
+        const call = peer.call(peerTargetId, stream);
+        bindCall(call);
       })
-      .catch(err => alert('Camera/Mic permission denied: ' + err.message));
+      .catch(() => setStatus('Mic/Cam blocked', 'off'));
   }
 
-  function showVideo(stream) {
-    document.getElementById('video-box').style.display = 'flex';
-    document.getElementById('end-call-btn').style.display = 'inline-block';
-    document.getElementById('local-video').srcObject = stream;
+  function mountVideo(stream) {
+    document.getElementById('video-stage').style.display = 'block';
+    document.getElementById('hangup-btn').style.display = 'inline-block';
+    document.getElementById('local-vid').srcObject = stream;
   }
 
-  function handleCallStream(call) {
-    currentCall = call;
+  function bindCall(call) {
+    activeCall = call;
     call.on('stream', (remoteStream) => {
-      document.getElementById('remote-video').srcObject = remoteStream;
+      document.getElementById('remote-vid').srcObject = remoteStream;
     });
     call.on('close', endCall);
   }
 
   function endCall() {
-    if (currentCall) currentCall.close();
-    if (localStream) localStream.getTracks().forEach(t => t.stop());
-    document.getElementById('video-box').style.display = 'none';
-    document.getElementById('end-call-btn').style.display = 'none';
+    if (activeCall) { activeCall.close(); activeCall = null; }
+    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+    document.getElementById('video-stage').style.display = 'none';
+    document.getElementById('hangup-btn').style.display = 'none';
   }
 </script>
 </body>

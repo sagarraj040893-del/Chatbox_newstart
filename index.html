@@ -116,6 +116,7 @@
     .sheet-row { display: flex; gap: 8px; flex-wrap: wrap; }
     .sheet-btn { background: #2a3942; color: #e9edef; border: none; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
     .sheet-btn.save { background: #00a884; color: #0b141a; flex: 1; }
+    .sheet-btn.reset { background: #7f1d1d; color: #fecaca; width: 100%; }
   </style>
 </head>
 <body>
@@ -184,7 +185,7 @@
     </div>
   </div>
 
-  <!-- Customize Names, DP & Wallpaper -->
+  <!-- Customize Names, DP, Wallpaper & Reset -->
   <div id="sheet" onclick="if(event.target===this) closeSheet()">
     <div class="sheet-card">
       <h3>Chat Settings</h3>
@@ -198,6 +199,9 @@
         <input type="file" id="bg-file" accept="image/*" style="display:none" onchange="pickAsset(event,'wallpaper')">
         <button class="sheet-btn" onclick="document.getElementById('bg-file').click()">Wallpaper</button>
         <button class="sheet-btn" onclick="clearWallpaper()">Reset BG</button>
+      </div>
+      <div class="sheet-row">
+        <button class="sheet-btn reset" onclick="resetAllData()">Reset All App Data</button>
       </div>
       <div class="sheet-row">
         <button class="sheet-btn" onclick="closeSheet()">Cancel</button>
@@ -287,6 +291,7 @@
   async function savePrefs() {
     prefs.my_name = document.getElementById('inp-my-name').value.trim() || 'You';
     prefs.partner_name = document.getElementById('inp-partner-name').value.trim() || 'Partner';
+    prefs.updated_at = new Date().toISOString();
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
     applyPrefsUI();
     renderAll();
@@ -294,13 +299,31 @@
     if (SB_URL && SB_KEY) {
       sb(`room_prefs?room_code=eq.${ROOM}`, {
         method: 'PATCH',
-        body: JSON.stringify({ ...prefs, updated_at: new Date().toISOString() })
+        body: JSON.stringify({ ...prefs, updated_at: prefs.updated_at })
       }).then(async (rows) => {
         if (!rows || !rows.length) {
           await sb('room_prefs', { method: 'POST', body: JSON.stringify({ room_code: ROOM, ...prefs }) });
         }
       }).catch(() => {});
     }
+  }
+
+  async function resetAllData() {
+    if (!confirm('Delete ALL messages, names, DPs, wallpaper, and reset the app on this phone?')) return;
+    endCall();
+    clearInterval(syncTimer);
+    if (SB_URL && SB_KEY) {
+      try {
+        await sb(`secret_notes?room_code=eq.${ROOM}`, { method: 'DELETE' });
+        await sb(`room_prefs?room_code=eq.${ROOM}`, { method: 'DELETE' });
+      } catch {}
+    }
+    localStorage.removeItem(STORE_KEY);
+    localStorage.removeItem(PREFS_KEY);
+    localStorage.removeItem('wa_me');
+    messages = [];
+    prefs = { my_name: 'You', partner_name: 'Partner', my_avatar: '', partner_avatar: '', wallpaper: '' };
+    location.reload();
   }
 
   function saveLocal() {
@@ -340,7 +363,10 @@
         ...(opts.headers || {})
       }
     });
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) {
+      const txt = await r.text().catch(() => '');
+      throw new Error(`HTTP ${r.status}: ${txt.slice(0, 60)}`);
+    }
     return r.json();
   }
 
@@ -406,8 +432,8 @@
       if (changed) { saveLocal(); renderAll(); }
       const q = messages.filter(m => m.sender === ME && !m.synced && !m.deleted_at).length;
       statusEl.innerText = q ? `${q} queued · offline` : 'online · synced';
-    } catch {
-      statusEl.innerText = 'offline · messages queued';
+    } catch (err) {
+      statusEl.innerText = 'ERR: ' + (err && err.message ? err.message : 'network');
     } finally {
       syncing = false;
     }

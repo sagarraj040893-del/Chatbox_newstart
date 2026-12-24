@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>WhatsApp</title>
-  <link rel="manifest" href="./manifest.json?v=3">
+  <title>Calculator</title>
+  <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#0b141a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,7 +25,7 @@
     .c-eq { background: #00a884; color: #06221b; font-weight: 700; }
     .c-clr { background: #372229; color: #fca5a5; }
 
-    /* WhatsApp Chat View */
+    /* WhatsApp-style Chat */
     #wa-view {
       display: none; flex-direction: column; height: 100%;
       background-color: #0b141a;
@@ -47,7 +47,7 @@
     .wa-sub { font-size: 12px; color: #8696a0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .wa-actions { display: flex; gap: 4px; }
     .wa-icon {
-      background: transparent; border: none; color: #aebac1; font-size: 14px; font-weight: 600;
+      background: transparent; border: none; color: #aebac1; font-size: 13px; font-weight: 600;
       padding: 7px 8px; border-radius: 8px; cursor: pointer;
     }
     .wa-icon:active { background: #2a3942; }
@@ -60,7 +60,7 @@
     #chat-list { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
     .date-pill {
       align-self: center; background: #182229; color: #8696a0; font-size: 11.5px;
-      padding: 5px 11px; border-radius: 8px; margin: 6px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+      padding: 5px 11px; border-radius: 8px; margin: 6px 0;
     }
     .bubble {
       max-width: 80%; padding: 7px 10px 6px 12px; border-radius: 9px; font-size: 14.5px; line-height: 1.35;
@@ -163,8 +163,8 @@
 <script>
   const ROOM = 'newstart2026';
   const PIN = '2026';
-  const SB_URL = 'https://jbuinfomwswtenahjgpu.supabase.co';
-  const SB_KEY = 'YOUR_SUPABASE_ANON_KEY';
+  const SB_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+  const SB_KEY = 'sb_publishable_4hoZ_Q_x55-Fpghp25LPbg_oW_wRxz_';
 
   const ME = localStorage.getItem('wa_me') || (() => {
     const id = 'm_' + Math.random().toString(36).slice(2, 8);
@@ -172,10 +172,14 @@
     return id;
   })();
 
-  const STORE_KEY = 'wa_vault_msgs_v3';
-  let messages = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+  const STORE_KEY = 'wa_vault_msgs_v4';
+  let messages = (() => {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); }
+    catch { return []; }
+  })();
   let viewOnce = false;
   let syncTimer = null;
+  let syncing = false;
 
   // Calculator disguise
   let expr = '', dotClicks = 0, dotT = null;
@@ -195,7 +199,15 @@
     } catch { scr.innerText = 'Err'; expr = ''; }
   }
 
-  function saveLocal() { localStorage.setItem(STORE_KEY, JSON.stringify(messages.slice(-150))); }
+  function saveLocal() {
+    const slice = messages.slice(-120);
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(slice));
+    } catch {
+      const trimmed = slice.map((m, i) => (i < slice.length - 20 && m.kind === 'photo' ? { ...m, body: '' } : m));
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(trimmed)); } catch {}
+    }
+  }
 
   function openWA() {
     document.getElementById('calc-view').style.display = 'none';
@@ -230,36 +242,36 @@
   }
 
   async function flushQueueAndPull() {
+    if (syncing) return;
+    syncing = true;
     const statusEl = document.getElementById('wa-status');
-    if (!SB_KEY || SB_KEY === 'YOUR_SUPABASE_ANON_KEY') {
-      statusEl.innerText = navigator.onLine ? 'paste Supabase key for sync' : 'offline · saved locally';
-      return;
-    }
-    // 1. Push queued offline messages
-    const pending = messages.filter(m => m.sender === ME && !m.synced);
-    for (const item of pending) {
-      try {
-        const [row] = await sb('secret_notes', {
-          method: 'POST',
-          body: JSON.stringify({
-            room_code: ROOM,
-            sender_tag: ME,
-            kind: item.kind,
-            body: item.body,
-            view_once: !!item.view_once
-          })
-        });
-        if (row) {
-          item.remote_id = row.id;
-          item.synced = true;
-          saveLocal();
-        }
-      } catch {
-        break;
-      }
-    }
-    // 2. Pull latest from cloud
     try {
+      if (!SB_URL || SB_URL.includes('YOUR_PROJECT_REF')) {
+        statusEl.innerText = 'set SB_URL project ref first';
+        return;
+      }
+      const pending = messages.filter(m => m.sender === ME && !m.synced && m.body);
+      for (const item of pending) {
+        try {
+          const [row] = await sb('secret_notes', {
+            method: 'POST',
+            body: JSON.stringify({
+              room_code: ROOM,
+              sender_tag: ME,
+              kind: item.kind,
+              body: item.body,
+              view_once: !!item.view_once
+            })
+          });
+          if (row) {
+            item.remote_id = row.id;
+            item.synced = true;
+            saveLocal();
+          }
+        } catch {
+          break;
+        }
+      }
       const rows = await sb(`secret_notes?room_code=eq.${ROOM}&order=created_at.asc&limit=120`);
       let changed = false;
       for (const row of rows) {
@@ -269,7 +281,7 @@
           continue;
         }
         if (row.sender_tag === ME) {
-          const localMatch = messages.find(m => m.sender === ME && !m.remote_id && m.body === row.body);
+          const localMatch = messages.find(m => m.sender === ME && !m.remote_id && m.kind === row.kind && m.body === row.body);
           if (localMatch) { localMatch.remote_id = row.id; localMatch.synced = true; changed = true; continue; }
         }
         messages.push({
@@ -290,6 +302,8 @@
       statusEl.innerText = queuedLeft ? `${queuedLeft} queued · offline` : 'online · synced';
     } catch {
       statusEl.innerText = 'offline · messages queued';
+    } finally {
+      syncing = false;
     }
   }
 
@@ -314,22 +328,24 @@
   }
 
   function compress(file) {
-    return new Promise((res) => {
+    return new Promise((res, rej) => {
       const r = new FileReader();
       r.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const max = 1000;
+          const max = 900;
           let { width, height } = img;
           if (width > height && width > max) { height = Math.round(height * max / width); width = max; }
           else if (height > max) { width = Math.round(width * max / height); height = max; }
           const c = document.createElement('canvas');
           c.width = width; c.height = height;
           c.getContext('2d').drawImage(img, 0, 0, width, height);
-          res(c.toDataURL('image/jpeg', 0.72));
+          res(c.toDataURL('image/jpeg', 0.68));
         };
+        img.onerror = rej;
         img.src = r.result;
       };
+      r.onerror = rej;
       r.readAsDataURL(file);
     });
   }
@@ -338,7 +354,8 @@
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    const body = await compress(file);
+    let body = '';
+    try { body = await compress(file); } catch { return; }
     const once = viewOnce;
     if (once) toggleOnce();
     messages.push({
@@ -360,10 +377,10 @@
       div.className = `bubble ${mine ? 'out' : 'in'}`;
 
       if (m.kind === 'photo') {
-        if (m.view_once && m.opened_at) {
+        if ((m.view_once && m.opened_at) || !m.body) {
           const tag = document.createElement('span');
           tag.className = 'once-tag';
-          tag.innerText = 'Opened & cleared';
+          tag.innerText = m.opened_at ? 'Opened & cleared' : 'Photo cleared';
           div.appendChild(tag);
         } else {
           const img = document.createElement('img');
@@ -398,7 +415,6 @@
     list.scrollTop = list.scrollHeight;
   }
 
-  // Live PeerJS call when both are open
   let peer = null, callObj = null, stream = null, target = null;
   function initPeer() {
     if (peer && !peer.destroyed) return;
@@ -441,7 +457,7 @@
 
   window.addEventListener('online', flushQueueAndPull);
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=3').catch(() => {}));
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
   }
 </script>
 </body>

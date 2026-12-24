@@ -1,17 +1,44 @@
-{
-  "name": "Calculator",
-  "short_name": "Calculator",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#0b141a",
-  "theme_color": "#0b141a",
-  "icons": [
-    {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23191d26'/%3E%3Crect x='36' y='32' width='120' height='36' rx='8' fill='%23283042'/%3E%3Ccircle cx='56' cy='104' r='14' fill='%2393c5fd'/%3E%3Ccircle cx='96' cy='104' r='14' fill='%23e5e7eb'/%3E%3Ccircle cx='136' cy='104' r='14' fill='%2300a884'/%3E%3Ccircle cx='56' cy='146' r='14' fill='%23e5e7eb'/%3E%3Ccircle cx='96' cy='146' r='14' fill='%23e5e7eb'/%3E%3Ccircle cx='136' cy='146' r='14' fill='%2300a884'/%3E%3C/svg%3E",
-      "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
-}
+const CACHE_NAME = 'wa-vault-v4';
+const CORE_ASSETS = ['./', './index.html', './manifest.json'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isDoc = event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('.json');
+  if (isDoc) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => cached || fetch(event.request))
+  );
+});

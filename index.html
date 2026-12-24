@@ -3,211 +3,219 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quick Calc</title>
-  <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#120d14">
+  <title>WhatsApp</title>
+  <link rel="manifest" href="./manifest.json?v=3">
+  <meta name="theme-color" content="#0b141a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Ledger Calc">
+  <meta name="apple-mobile-web-app-title" content="Calculator">
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; background: #120d14; color: #fce7f3; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: #0b141a; color: #e9edef; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 
-    /* Disguise Calculator */
-    #calc-view { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; max-width: 420px; width: 100%; margin: 0 auto; padding: 18px; gap: 12px; background: #111318; color: #e5e7eb; }
-    #calc-header { display: flex; justify-content: space-between; align-items: center; color: #6b7280; font-size: 13px; padding: 0 4px; }
+    /* Disguise Calculator (unlock: 2026 then =) */
+    #calc-view { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; max-width: 430px; width: 100%; margin: 0 auto; padding: 18px; gap: 12px; background: #111318; }
+    #calc-top { display: flex; justify-content: space-between; color: #6b7280; font-size: 13px; }
     #calc-dot { width: 10px; height: 10px; border-radius: 50%; background: #262b36; cursor: pointer; }
-    #calc-display { background: #191d26; border-radius: 14px; padding: 18px 16px; text-align: right; font-size: 36px; font-weight: 500; min-height: 78px; overflow-x: auto; white-space: nowrap; border: 1px solid #252b38; }
-    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .c-btn { height: 62px; border-radius: 14px; border: none; font-size: 22px; font-weight: 500; background: #1f2430; color: #f3f4f6; cursor: pointer; }
+    #calc-screen { background: #191d26; border-radius: 14px; padding: 18px 16px; text-align: right; font-size: 36px; min-height: 78px; border: 1px solid #252b38; overflow-x: auto; }
+    .c-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .c-btn { height: 60px; border-radius: 14px; border: none; font-size: 22px; background: #1f2430; color: #f3f4f6; cursor: pointer; }
     .c-op { background: #283042; color: #93c5fd; }
-    .c-eq { background: #2563eb; color: #fff; }
-    .c-clear { background: #372229; color: #fca5a5; }
+    .c-eq { background: #00a884; color: #06221b; font-weight: 700; }
+    .c-clr { background: #372229; color: #fca5a5; }
 
-    /* Romantic Private Chat */
-    #vault-view {
+    /* WhatsApp Chat View */
+    #wa-view {
       display: none; flex-direction: column; height: 100%;
-      background: radial-gradient(circle at top right, rgba(244, 114, 182, 0.16), transparent 45%),
-                  radial-gradient(circle at bottom left, rgba(225, 29, 72, 0.18), transparent 50%),
-                  #120b14;
+      background-color: #0b141a;
+      background-image: radial-gradient(rgba(255,255,255,0.045) 1px, transparent 0);
+      background-size: 22px 22px;
     }
-    header {
-      background: rgba(34, 16, 34, 0.85); backdrop-filter: blur(12px);
-      padding: 12px 14px; display: flex; justify-content: space-between; align-items: center;
-      border-bottom: 1px solid rgba(251, 113, 133, 0.22);
+    .wa-header {
+      background: #202c33; padding: 9px 12px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid #2a3942; gap: 8px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .avatar {
-      width: 38px; height: 38px; border-radius: 50%;
-      background: linear-gradient(135deg, #fb7185, #c026d3);
-      display: grid; place-items: center; font-size: 18px; box-shadow: 0 0 18px rgba(244, 63, 94, 0.35);
+    .wa-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .wa-dp {
+      width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, #00a884, #005c4b);
+      display: grid; place-items: center; font-weight: 700; font-size: 16px; color: #fff;
     }
-    .meta strong { font-size: 15px; display: block; letter-spacing: 0.2px; }
-    .meta small { font-size: 11px; color: #fda4af; }
-    .actions { display: flex; gap: 6px; }
-    .btn {
-      border: 1px solid rgba(251, 113, 133, 0.28); border-radius: 10px;
-      padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
-      background: rgba(58, 22, 46, 0.75); color: #ffe4e6;
+    .wa-info { min-width: 0; }
+    .wa-name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wa-sub { font-size: 12px; color: #8696a0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wa-actions { display: flex; gap: 4px; }
+    .wa-icon {
+      background: transparent; border: none; color: #aebac1; font-size: 14px; font-weight: 600;
+      padding: 7px 8px; border-radius: 8px; cursor: pointer;
     }
-    .btn.rose { background: linear-gradient(135deg, #e11d48, #db2777); border: none; color: #fff; }
-    .btn.stop { background: #991b1b; border: none; color: #fff; }
+    .wa-icon:active { background: #2a3942; }
+    .wa-icon.danger { color: #f87171; }
 
-    #call-bar { display: none; position: relative; height: 220px; background: #09050a; border-bottom: 1px solid rgba(251, 113, 133, 0.25); }
-    #remote-vid { width: 100%; height: 100%; object-fit: cover; }
-    #local-vid { width: 82px; height: 114px; object-fit: cover; position: absolute; right: 10px; bottom: 10px; border-radius: 10px; border: 2px solid #fb7185; }
+    #call-panel { display: none; position: relative; height: 210px; background: #000; border-bottom: 1px solid #2a3942; }
+    #remote-v { width: 100%; height: 100%; object-fit: cover; }
+    #local-v { width: 82px; height: 114px; object-fit: cover; position: absolute; right: 10px; bottom: 10px; border-radius: 8px; border: 2px solid #00a884; }
 
-    #messages { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; }
-    .msg {
-      max-width: 78%; padding: 10px 14px; border-radius: 18px; font-size: 14.5px; line-height: 1.4;
-      word-break: break-word; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    #chat-list { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .date-pill {
+      align-self: center; background: #182229; color: #8696a0; font-size: 11.5px;
+      padding: 5px 11px; border-radius: 8px; margin: 6px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.3);
     }
-    .mine {
-      align-self: flex-end; color: #fff; border-bottom-right-radius: 5px;
-      background: linear-gradient(135deg, #e11d48, #be185d);
+    .bubble {
+      max-width: 80%; padding: 7px 10px 6px 12px; border-radius: 9px; font-size: 14.5px; line-height: 1.35;
+      position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.28); word-break: break-word;
     }
-    .hers {
-      align-self: flex-start; color: #fdf2f8; border-bottom-left-radius: 5px;
-      background: rgba(49, 23, 47, 0.92); border: 1px solid rgba(244, 114, 182, 0.24);
-    }
-    .msg img { display: block; max-width: 100%; border-radius: 12px; margin-top: 6px; cursor: pointer; }
+    .out { align-self: flex-end; background: #005c4b; color: #e9edef; border-top-right-radius: 2px; }
+    .in  { align-self: flex-start; background: #202c33; color: #e9edef; border-top-left-radius: 2px; }
+    .bubble img { display: block; max-width: 100%; border-radius: 7px; margin-bottom: 4px; cursor: pointer; }
     .blurred { filter: blur(18px); }
-    .meta-row { display: flex; justify-content: flex-end; gap: 6px; font-size: 10px; opacity: 0.78; margin-top: 4px; }
-    .once-note { font-size: 11px; color: #fde047; margin-top: 4px; display: block; }
+    .meta { float: right; margin-left: 10px; margin-top: 4px; font-size: 11px; color: rgba(233,237,239,0.68); display: inline-flex; align-items: center; gap: 3px; }
+    .ticks-ok { color: #53bdeb; }
+    .ticks-q { color: #fbbf24; }
+    .once-tag { display: block; font-size: 11px; color: #ffd166; margin-bottom: 4px; }
 
-    #composer {
-      background: rgba(31, 14, 31, 0.92); backdrop-filter: blur(12px);
-      padding: 10px 12px; display: flex; gap: 7px; align-items: center;
-      border-top: 1px solid rgba(251, 113, 133, 0.22);
+    .wa-footer {
+      background: #202c33; padding: 8px 10px; display: flex; align-items: flex-end; gap: 8px;
+      border-top: 1px solid #2a3942;
     }
-    #input {
-      flex: 1; background: rgba(15, 7, 17, 0.9); color: #fff1f2;
-      border: 1px solid rgba(251, 113, 133, 0.3); border-radius: 999px;
-      padding: 10px 15px; font-size: 15px; outline: none;
+    .wa-pill {
+      flex: 1; background: #2a3942; border-radius: 22px; display: flex; align-items: center; padding: 2px 10px; gap: 6px;
     }
-    .pill { border-radius: 999px; padding: 9px 12px; }
-    .pill.on { background: #f59e0b; color: #1a1004; border: none; }
+    #msg-input {
+      flex: 1; background: transparent; border: none; color: #e9edef; font-size: 15px; padding: 10px 4px; outline: none;
+    }
+    .wa-send {
+      width: 44px; height: 44px; border-radius: 50%; border: none; background: #00a884; color: #0b141a;
+      font-weight: 700; font-size: 16px; cursor: pointer; flex-shrink: 0;
+    }
+    .once-btn { font-size: 12px; color: #8696a0; background: transparent; border: 1px solid #3b4a54; border-radius: 10px; padding: 3px 6px; cursor: pointer; }
+    .once-btn.on { color: #0b141a; background: #ffd166; border-color: #ffd166; font-weight: 700; }
   </style>
 </head>
 <body>
 
-  <!-- Front Disguise -->
+  <!-- Disguise -->
   <div id="calc-view">
-    <div id="calc-header">
-      <span>Ledger Calc</span>
-      <span id="calc-dot"></span>
-    </div>
-    <div id="calc-display">0</div>
-    <div class="calc-grid">
-      <button class="c-btn c-clear" onclick="calcClear()">C</button>
-      <button class="c-btn c-op" onclick="calcInput('(')">(</button>
-      <button class="c-btn c-op" onclick="calcInput(')')">)</button>
-      <button class="c-btn c-op" onclick="calcInput('/')">÷</button>
-      <button class="c-btn" onclick="calcInput('7')">7</button>
-      <button class="c-btn" onclick="calcInput('8')">8</button>
-      <button class="c-btn" onclick="calcInput('9')">9</button>
-      <button class="c-btn c-op" onclick="calcInput('*')">×</button>
-      <button class="c-btn" onclick="calcInput('4')">4</button>
-      <button class="c-btn" onclick="calcInput('5')">5</button>
-      <button class="c-btn" onclick="calcInput('6')">6</button>
-      <button class="c-btn c-op" onclick="calcInput('-')">−</button>
-      <button class="c-btn" onclick="calcInput('1')">1</button>
-      <button class="c-btn" onclick="calcInput('2')">2</button>
-      <button class="c-btn" onclick="calcInput('3')">3</button>
-      <button class="c-btn c-op" onclick="calcInput('+')">+</button>
-      <button class="c-btn" onclick="calcInput('0')" style="grid-column: span 2;">0</button>
-      <button class="c-btn" onclick="calcInput('.')">.</button>
-      <button class="c-btn c-eq" onclick="calcEquals()">=</button>
+    <div id="calc-top"><span>Calculator</span><span id="calc-dot"></span></div>
+    <div id="calc-screen">0</div>
+    <div class="c-grid">
+      <button class="c-btn c-clr" onclick="cClr()">C</button>
+      <button class="c-btn c-op" onclick="cIn('(')">(</button>
+      <button class="c-btn c-op" onclick="cIn(')')">)</button>
+      <button class="c-btn c-op" onclick="cIn('/')">÷</button>
+      <button class="c-btn" onclick="cIn('7')">7</button>
+      <button class="c-btn" onclick="cIn('8')">8</button>
+      <button class="c-btn" onclick="cIn('9')">9</button>
+      <button class="c-btn c-op" onclick="cIn('*')">×</button>
+      <button class="c-btn" onclick="cIn('4')">4</button>
+      <button class="c-btn" onclick="cIn('5')">5</button>
+      <button class="c-btn" onclick="cIn('6')">6</button>
+      <button class="c-btn c-op" onclick="cIn('-')">−</button>
+      <button class="c-btn" onclick="cIn('1')">1</button>
+      <button class="c-btn" onclick="cIn('2')">2</button>
+      <button class="c-btn" onclick="cIn('3')">3</button>
+      <button class="c-btn c-op" onclick="cIn('+')">+</button>
+      <button class="c-btn" onclick="cIn('0')" style="grid-column: span 2;">0</button>
+      <button class="c-btn" onclick="cIn('.')">.</button>
+      <button class="c-btn c-eq" onclick="cEq()">=</button>
     </div>
   </div>
 
-  <!-- Romantic Inbox + Live Call -->
-  <div id="vault-view">
-    <header>
-      <div class="brand">
-        <div class="avatar">♥</div>
-        <div class="meta">
-          <strong>Us · Always On</strong>
-          <small id="presence">Offline inbox ready</small>
+  <!-- WhatsApp UI -->
+  <div id="wa-view">
+    <div class="wa-header">
+      <div class="wa-left">
+        <div class="wa-dp">♥</div>
+        <div class="wa-info">
+          <div class="wa-name">My Love</div>
+          <div id="wa-status" class="wa-sub">offline queue ready</div>
         </div>
       </div>
-      <div class="actions">
-        <button class="btn" onclick="startCall(false)">Voice</button>
-        <button class="btn" onclick="startCall(true)">Video</button>
-        <button id="stop-call" class="btn stop" style="display:none;" onclick="endCall()">End</button>
-        <button class="btn" onclick="lockVault()">Hide</button>
+      <div class="wa-actions">
+        <button class="wa-icon" onclick="startCall(false)">Call</button>
+        <button class="wa-icon" onclick="startCall(true)">Video</button>
+        <button id="end-call" class="wa-icon danger" style="display:none;" onclick="endCall()">End</button>
+        <button class="wa-icon" onclick="lockApp()">Lock</button>
       </div>
-    </header>
-
-    <div id="call-bar">
-      <video id="remote-vid" autoplay playsinline></video>
-      <video id="local-vid" autoplay playsinline muted></video>
     </div>
 
-    <div id="messages"></div>
+    <div id="call-panel">
+      <video id="remote-v" autoplay playsinline></video>
+      <video id="local-v" autoplay playsinline muted></video>
+    </div>
 
-    <div id="composer">
-      <input type="file" id="img-pick" accept="image/*" style="display:none;" onchange="sendPhoto(event)">
-      <button class="btn pill" onclick="document.getElementById('img-pick').click()">📷</button>
-      <button id="once-btn" class="btn pill" onclick="toggleOnce()">1x</button>
-      <input id="input" type="text" placeholder="Leave a sweet note..." onkeydown="if(event.key==='Enter') sendText()">
-      <button class="btn rose pill" onclick="sendText()">Send</button>
+    <div id="chat-list">
+      <div class="date-pill">End-to-end vault · newstart2026</div>
+    </div>
+
+    <div class="wa-footer">
+      <div class="wa-pill">
+        <input type="file" id="cam-in" accept="image/*" style="display:none;" onchange="sendPhoto(event)">
+        <button class="wa-icon" onclick="document.getElementById('cam-in').click()">Img</button>
+        <button id="once-toggle" class="once-btn" onclick="toggleOnce()">1x</button>
+        <input id="msg-input" type="text" placeholder="Message" onkeydown="if(event.key==='Enter') sendMsg()">
+      </div>
+      <button class="wa-send" onclick="sendMsg()">➤</button>
     </div>
   </div>
 
 <script>
-  const ROOM_CODE = 'newstart2026';
-  const UNLOCK_PIN = '2026';
+  const ROOM = 'newstart2026';
+  const PIN = '2026';
   const SB_URL = 'https://jbuinfomwswtenahjgpu.supabase.co';
   const SB_KEY = 'YOUR_SUPABASE_ANON_KEY';
 
-  const deviceTag = localStorage.getItem('us_tag') || (() => {
-    const t = 'u_' + Math.random().toString(36).slice(2, 8);
-    localStorage.setItem('us_tag', t);
-    return t;
+  const ME = localStorage.getItem('wa_me') || (() => {
+    const id = 'm_' + Math.random().toString(36).slice(2, 8);
+    localStorage.setItem('wa_me', id);
+    return id;
   })();
 
-  // Calculator unlock
-  let expr = '', taps = 0, tapTimer = null;
-  const disp = document.getElementById('calc-display');
-  document.getElementById('calc-dot').addEventListener('click', () => {
-    taps++; clearTimeout(tapTimer); tapTimer = setTimeout(() => taps = 0, 600);
-    if (taps >= 2) { taps = 0; unlock(); }
-  });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') lockVault(); });
-  function calcInput(v) { if (disp.innerText === '0' && !'+-*/)'.includes(v)) expr = ''; expr += v; disp.innerText = expr || '0'; }
-  function calcClear() { expr = ''; disp.innerText = '0'; }
-  function calcEquals() {
-    if (expr.trim() === UNLOCK_PIN) { expr = ''; disp.innerText = '0'; return unlock(); }
+  const STORE_KEY = 'wa_vault_msgs_v3';
+  let messages = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+  let viewOnce = false;
+  let syncTimer = null;
+
+  // Calculator disguise
+  let expr = '', dotClicks = 0, dotT = null;
+  const scr = document.getElementById('calc-screen');
+  document.getElementById('calc-dot').onclick = () => {
+    dotClicks++; clearTimeout(dotT); dotT = setTimeout(() => dotClicks = 0, 600);
+    if (dotClicks >= 2) { dotClicks = 0; openWA(); }
+  };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') lockApp(); });
+  function cIn(v) { if (scr.innerText === '0' && !'+-*/)'.includes(v)) expr = ''; expr += v; scr.innerText = expr || '0'; }
+  function cClr() { expr = ''; scr.innerText = '0'; }
+  function cEq() {
+    if (expr.trim() === PIN) { expr = ''; scr.innerText = '0'; return openWA(); }
     try {
-      const r = Function('"use strict";return (' + expr.replace(/[^0-9+\-*/().]/g, '') + ')')();
-      expr = String(Number.isFinite(r) ? r : 0); disp.innerText = expr;
-    } catch { disp.innerText = 'Err'; expr = ''; }
+      const val = Function('"use strict";return (' + expr.replace(/[^0-9+\-*/().]/g, '') + ')')();
+      expr = String(Number.isFinite(val) ? val : 0); scr.innerText = expr;
+    } catch { scr.innerText = 'Err'; expr = ''; }
   }
 
-  let pollTimer = null;
-  const seenIds = new Set();
+  function saveLocal() { localStorage.setItem(STORE_KEY, JSON.stringify(messages.slice(-150))); }
 
-  function unlock() {
+  function openWA() {
     document.getElementById('calc-view').style.display = 'none';
-    document.getElementById('vault-view').style.display = 'flex';
-    loadNotes();
-    clearInterval(pollTimer);
-    pollTimer = setInterval(loadNotes, 3500);
-    initLiveCallPeer();
+    document.getElementById('wa-view').style.display = 'flex';
+    renderAll();
+    flushQueueAndPull();
+    clearInterval(syncTimer);
+    syncTimer = setInterval(flushQueueAndPull, 3000);
+    initPeer();
   }
 
-  function lockVault() {
+  function lockApp() {
     endCall();
-    clearInterval(pollTimer);
-    document.getElementById('vault-view').style.display = 'none';
+    clearInterval(syncTimer);
+    document.getElementById('wa-view').style.display = 'none';
     document.getElementById('calc-view').style.display = 'flex';
   }
 
-  async function sbFetch(path, opts = {}) {
-    const res = await fetch(`${SB_URL}/rest/v1/${path}`, {
+  async function sb(path, opts = {}) {
+    const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
       ...opts,
       headers: {
         apikey: SB_KEY,
@@ -217,58 +225,108 @@
         ...(opts.headers || {})
       }
     });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
   }
 
-  async function loadNotes() {
+  async function flushQueueAndPull() {
+    const statusEl = document.getElementById('wa-status');
+    if (!SB_KEY || SB_KEY === 'YOUR_SUPABASE_ANON_KEY') {
+      statusEl.innerText = navigator.onLine ? 'paste Supabase key for sync' : 'offline · saved locally';
+      return;
+    }
+    // 1. Push queued offline messages
+    const pending = messages.filter(m => m.sender === ME && !m.synced);
+    for (const item of pending) {
+      try {
+        const [row] = await sb('secret_notes', {
+          method: 'POST',
+          body: JSON.stringify({
+            room_code: ROOM,
+            sender_tag: ME,
+            kind: item.kind,
+            body: item.body,
+            view_once: !!item.view_once
+          })
+        });
+        if (row) {
+          item.remote_id = row.id;
+          item.synced = true;
+          saveLocal();
+        }
+      } catch {
+        break;
+      }
+    }
+    // 2. Pull latest from cloud
     try {
-      const rows = await sbFetch(`secret_notes?room_code=eq.${ROOM_CODE}&order=created_at.asc&limit=120`);
+      const rows = await sb(`secret_notes?room_code=eq.${ROOM}&order=created_at.asc&limit=120`);
+      let changed = false;
       for (const row of rows) {
-        if (seenIds.has(row.id)) {
-          if (row.opened_at && row.view_once) expireDomPhoto(row.id);
+        const existing = messages.find(m => m.remote_id === row.id);
+        if (existing) {
+          if (row.opened_at && !existing.opened_at) { existing.opened_at = row.opened_at; changed = true; }
           continue;
         }
-        seenIds.add(row.id);
-        renderNote(row);
+        if (row.sender_tag === ME) {
+          const localMatch = messages.find(m => m.sender === ME && !m.remote_id && m.body === row.body);
+          if (localMatch) { localMatch.remote_id = row.id; localMatch.synced = true; changed = true; continue; }
+        }
+        messages.push({
+          local_id: 'r_' + row.id,
+          remote_id: row.id,
+          sender: row.sender_tag,
+          kind: row.kind,
+          body: row.body,
+          view_once: row.view_once,
+          opened_at: row.opened_at,
+          created_at: row.created_at,
+          synced: true
+        });
+        changed = true;
       }
-      document.getElementById('presence').innerText = 'Synced · works offline too';
+      if (changed) { saveLocal(); renderAll(); }
+      const queuedLeft = messages.filter(m => m.sender === ME && !m.synced).length;
+      statusEl.innerText = queuedLeft ? `${queuedLeft} queued · offline` : 'online · synced';
     } catch {
-      document.getElementById('presence').innerText = 'Add Supabase key to sync offline';
+      statusEl.innerText = 'offline · messages queued';
     }
   }
 
-  let viewOnce = false;
   function toggleOnce() {
     viewOnce = !viewOnce;
-    document.getElementById('once-btn').classList.toggle('on', viewOnce);
+    document.getElementById('once-toggle').classList.toggle('on', viewOnce);
   }
 
-  async function sendText() {
-    const el = document.getElementById('input');
-    const body = el.value.trim();
-    if (!body) return;
-    el.value = '';
-    const [row] = await sbFetch('secret_notes', {
-      method: 'POST',
-      body: JSON.stringify({ room_code: ROOM_CODE, sender_tag: deviceTag, kind: 'text', body })
+  function sendMsg() {
+    const inp = document.getElementById('msg-input');
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = '';
+    messages.push({
+      local_id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      sender: ME, kind: 'text', body: text, view_once: false,
+      created_at: new Date().toISOString(), synced: false
     });
-    if (row && !seenIds.has(row.id)) { seenIds.add(row.id); renderNote(row); }
+    saveLocal();
+    renderAll();
+    flushQueueAndPull();
   }
 
-  function compress(file, maxSide = 1100, quality = 0.72) {
-    return new Promise((resolve) => {
+  function compress(file) {
+    return new Promise((res) => {
       const r = new FileReader();
       r.onload = () => {
         const img = new Image();
         img.onload = () => {
+          const max = 1000;
           let { width, height } = img;
-          if (width > height && width > maxSide) { height = Math.round(height * maxSide / width); width = maxSide; }
-          else if (height > maxSide) { width = Math.round(width * maxSide / height); height = maxSide; }
+          if (width > height && width > max) { height = Math.round(height * max / width); width = max; }
+          else if (height > max) { width = Math.round(width * max / height); height = max; }
           const c = document.createElement('canvas');
           c.width = width; c.height = height;
           c.getContext('2d').drawImage(img, 0, 0, width, height);
-          resolve(c.toDataURL('image/jpeg', quality));
+          res(c.toDataURL('image/jpeg', 0.72));
         };
         img.src = r.result;
       };
@@ -283,112 +341,107 @@
     const body = await compress(file);
     const once = viewOnce;
     if (once) toggleOnce();
-    const [row] = await sbFetch('secret_notes', {
-      method: 'POST',
-      body: JSON.stringify({ room_code: ROOM_CODE, sender_tag: deviceTag, kind: 'photo', body, view_once: once })
+    messages.push({
+      local_id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      sender: ME, kind: 'photo', body, view_once: once,
+      created_at: new Date().toISOString(), synced: false
     });
-    if (row && !seenIds.has(row.id)) { seenIds.add(row.id); renderNote(row); }
+    saveLocal();
+    renderAll();
+    flushQueueAndPull();
   }
 
-  function expireDomPhoto(id) {
-    const card = document.querySelector(`[data-note="${id}"]`);
-    if (!card) return;
-    const img = card.querySelector('img');
-    if (img) img.remove();
-    if (!card.querySelector('.once-note')) {
-      const s = document.createElement('span');
-      s.className = 'once-note';
-      s.innerText = '♥ Opened & cleared';
-      card.insertBefore(s, card.querySelector('.meta-row'));
+  function renderAll() {
+    const list = document.getElementById('chat-list');
+    list.innerHTML = '<div class="date-pill">End-to-end vault · newstart2026</div>';
+    for (const m of messages) {
+      const mine = m.sender === ME;
+      const div = document.createElement('div');
+      div.className = `bubble ${mine ? 'out' : 'in'}`;
+
+      if (m.kind === 'photo') {
+        if (m.view_once && m.opened_at) {
+          const tag = document.createElement('span');
+          tag.className = 'once-tag';
+          tag.innerText = 'Opened & cleared';
+          div.appendChild(tag);
+        } else {
+          const img = document.createElement('img');
+          img.src = m.body;
+          if (m.view_once && !mine) img.classList.add('blurred');
+          img.onclick = async () => {
+            if (!m.view_once || mine || m.opened_at) return;
+            img.classList.remove('blurred');
+            m.opened_at = new Date().toISOString();
+            saveLocal();
+            if (m.remote_id) {
+              sb(`secret_notes?id=eq.${m.remote_id}`, {
+                method: 'PATCH', body: JSON.stringify({ opened_at: m.opened_at })
+              }).catch(() => {});
+            }
+            setTimeout(() => { m.body = ''; saveLocal(); renderAll(); }, 6000);
+          };
+          div.appendChild(img);
+        }
+      } else {
+        div.append(document.createTextNode(m.body));
+      }
+
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      const t = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const tick = mine ? (m.synced ? '<span class="ticks-ok">✓✓</span>' : '<span class="ticks-q">🕒</span>') : '';
+      meta.innerHTML = `${t} ${tick}`;
+      div.appendChild(meta);
+      list.appendChild(div);
     }
+    list.scrollTop = list.scrollHeight;
   }
 
-  function renderNote(row) {
-    const mine = row.sender_tag === deviceTag;
-    const box = document.getElementById('messages');
-    const div = document.createElement('div');
-    div.className = `msg ${mine ? 'mine' : 'hers'}`;
-    div.dataset.note = row.id;
-
-    if (row.kind === 'text') {
-      div.append(document.createTextNode(row.body));
-    } else if (row.view_once && row.opened_at) {
-      const s = document.createElement('span');
-      s.className = 'once-note';
-      s.innerText = '♥ Opened & cleared';
-      div.appendChild(s);
-    } else {
-      const img = document.createElement('img');
-      img.src = row.body;
-      if (row.view_once && !mine) img.classList.add('blurred');
-      img.onclick = async () => {
-        if (!row.view_once || mine || row.opened_at) return;
-        img.classList.remove('blurred');
-        row.opened_at = new Date().toISOString();
-        await sbFetch(`secret_notes?id=eq.${row.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ opened_at: row.opened_at })
-        }).catch(() => {});
-        setTimeout(() => expireDomPhoto(row.id), 6000);
-      };
-      div.appendChild(img);
-      const tag = document.createElement('span');
-      tag.className = 'once-note';
-      tag.innerText = row.view_once ? (mine ? 'Sent as 1x' : 'Tap to view once (6s)') : '';
-      if (tag.innerText) div.appendChild(tag);
-    }
-
-    const meta = document.createElement('div');
-    meta.className = 'meta-row';
-    meta.innerText = new Date(row.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + (mine ? ' · ♥' : '');
-    div.appendChild(meta);
-    box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
-  }
-
-  // Optional live PeerJS call when both are open
-  let peer = null, callObj = null, localStream = null, targetPeer = null;
-  function initLiveCallPeer() {
+  // Live PeerJS call when both are open
+  let peer = null, callObj = null, stream = null, target = null;
+  function initPeer() {
     if (peer && !peer.destroyed) return;
-    const ids = [`love-${ROOM_CODE}-1`, `love-${ROOM_CODE}-2`];
-    const tryId = (i) => {
+    const ids = [`wa-${ROOM}-1`, `wa-${ROOM}-2`];
+    const trySlot = (i) => {
       const p = new Peer(ids[i]);
-      p.on('open', (id) => { peer = p; targetPeer = id === ids[0] ? ids[1] : ids[0]; });
+      p.on('open', (id) => { peer = p; target = id === ids[0] ? ids[1] : ids[0]; });
       p.on('call', (c) => {
-        if (!confirm('Incoming call from her. Answer?')) return c.close();
+        if (!confirm('Incoming call. Answer?')) return c.close();
         navigator.mediaDevices.getUserMedia({ video: true, audio: true })
           .catch(() => navigator.mediaDevices.getUserMedia({ video: false, audio: true }))
-          .then((s) => { localStream = s; showCall(s); c.answer(s); bindCall(c); });
+          .then((s) => { stream = s; showCall(s); c.answer(s); bindCall(c); });
       });
-      p.on('error', () => { p.destroy(); if (i + 1 < ids.length) tryId(i + 1); });
+      p.on('error', () => { p.destroy(); if (i + 1 < ids.length) trySlot(i + 1); });
     };
-    tryId(0);
+    trySlot(0);
   }
   function startCall(video) {
-    if (!peer || !targetPeer) return alert('Wait a second for live call line.');
+    if (!peer || !target) return alert('Call line not ready yet.');
     navigator.mediaDevices.getUserMedia({ video, audio: true }).then((s) => {
-      localStream = s; showCall(s); bindCall(peer.call(targetPeer, s));
-    }).catch(() => alert('Mic/Camera blocked'));
+      stream = s; showCall(s); bindCall(peer.call(target, s));
+    }).catch(() => alert('Permission denied'));
   }
   function showCall(s) {
-    document.getElementById('call-bar').style.display = 'block';
-    document.getElementById('stop-call').style.display = 'inline-block';
-    document.getElementById('local-vid').srcObject = s;
+    document.getElementById('call-panel').style.display = 'block';
+    document.getElementById('end-call').style.display = 'inline-block';
+    document.getElementById('local-v').srcObject = s;
   }
   function bindCall(c) {
     callObj = c;
-    c.on('stream', (rs) => { document.getElementById('remote-vid').srcObject = rs; });
+    c.on('stream', (rs) => { document.getElementById('remote-v').srcObject = rs; });
     c.on('close', endCall);
   }
   function endCall() {
     if (callObj) { callObj.close(); callObj = null; }
-    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
-    document.getElementById('call-bar').style.display = 'none';
-    document.getElementById('stop-call').style.display = 'none';
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    document.getElementById('call-panel').style.display = 'none';
+    document.getElementById('end-call').style.display = 'none';
   }
 
+  window.addEventListener('online', flushQueueAndPull);
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=3').catch(() => {}));
   }
 </script>
 </body>

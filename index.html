@@ -31,24 +31,27 @@
       background-color: #0b141a;
       background-image: radial-gradient(rgba(255,255,255,0.045) 1px, transparent 0);
       background-size: 22px 22px;
+      background-position: center;
+      background-repeat: repeat;
     }
     .wa-header {
       background: #202c33; padding: 9px 12px; display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 1px solid #2a3942; gap: 8px;
+      border-bottom: 1px solid #2a3942; gap: 8px; z-index: 2;
     }
     .wa-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .wa-dp {
       width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
       background: linear-gradient(135deg, #00a884, #005c4b);
-      display: grid; place-items: center; font-weight: 700; font-size: 16px; color: #fff;
+      display: grid; place-items: center; font-weight: 700; font-size: 15px; color: #fff;
+      overflow: hidden; object-fit: cover;
     }
     .wa-info { min-width: 0; }
     .wa-name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .wa-sub { font-size: 12px; color: #8696a0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .wa-actions { display: flex; gap: 4px; }
+    .wa-actions { display: flex; gap: 3px; }
     .wa-icon {
-      background: transparent; border: none; color: #aebac1; font-size: 13px; font-weight: 600;
-      padding: 7px 8px; border-radius: 8px; cursor: pointer;
+      background: transparent; border: none; color: #aebac1; font-size: 12.5px; font-weight: 600;
+      padding: 7px 7px; border-radius: 8px; cursor: pointer;
     }
     .wa-icon:active { background: #2a3942; }
     .wa-icon.danger { color: #f87171; }
@@ -62,18 +65,25 @@
       align-self: center; background: #182229; color: #8696a0; font-size: 11.5px;
       padding: 5px 11px; border-radius: 8px; margin: 6px 0;
     }
+    .msg-row { display: flex; align-items: flex-end; gap: 6px; }
+    .msg-row.out { justify-content: flex-end; }
+    .msg-row.in { justify-content: flex-start; }
+    .row-dp { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #2a3942; color: #e9edef; font-size: 10px; display: grid; place-items: center; flex-shrink: 0; }
     .bubble {
-      max-width: 80%; padding: 7px 10px 6px 12px; border-radius: 9px; font-size: 14.5px; line-height: 1.35;
+      max-width: 78%; padding: 7px 10px 6px 12px; border-radius: 9px; font-size: 14.5px; line-height: 1.35;
       position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.28); word-break: break-word;
     }
-    .out { align-self: flex-end; background: #005c4b; color: #e9edef; border-top-right-radius: 2px; }
-    .in  { align-self: flex-start; background: #202c33; color: #e9edef; border-top-left-radius: 2px; }
+    .out .bubble { background: #005c4b; color: #e9edef; border-top-right-radius: 2px; }
+    .in  .bubble { background: #202c33; color: #e9edef; border-top-left-radius: 2px; }
     .bubble img { display: block; max-width: 100%; border-radius: 7px; margin-bottom: 4px; cursor: pointer; }
     .blurred { filter: blur(18px); }
-    .meta { float: right; margin-left: 10px; margin-top: 4px; font-size: 11px; color: rgba(233,237,239,0.68); display: inline-flex; align-items: center; gap: 3px; }
+    .meta { float: right; margin-left: 10px; margin-top: 4px; font-size: 11px; color: rgba(233,237,239,0.68); display: inline-flex; align-items: center; gap: 4px; }
     .ticks-ok { color: #53bdeb; }
     .ticks-q { color: #fbbf24; }
-    .once-tag { display: block; font-size: 11px; color: #ffd166; margin-bottom: 4px; }
+    .once-tag, .del-tag { display: block; font-size: 11.5px; font-style: italic; color: #94a3b8; margin-bottom: 2px; }
+    .once-tag { color: #ffd166; font-style: normal; }
+    .msg-ctrl { display: flex; gap: 5px; margin-top: 4px; font-size: 11px; }
+    .msg-ctrl button { background: rgba(0,0,0,0.22); color: #e9edef; border: none; border-radius: 5px; padding: 2px 6px; cursor: pointer; }
 
     .wa-footer {
       background: #202c33; padding: 8px 10px; display: flex; align-items: flex-end; gap: 8px;
@@ -91,6 +101,22 @@
     }
     .once-btn { font-size: 12px; color: #8696a0; background: transparent; border: 1px solid #3b4a54; border-radius: 10px; padding: 3px 6px; cursor: pointer; }
     .once-btn.on { color: #0b141a; background: #ffd166; border-color: #ffd166; font-weight: 700; }
+
+    /* Settings Sheet */
+    #sheet {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 20;
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .sheet-card {
+      width: 100%; max-width: 390px; background: #202c33; border: 1px solid #2a3942; border-radius: 14px;
+      padding: 16px; display: flex; flex-direction: column; gap: 11px;
+    }
+    .sheet-card h3 { margin: 0; font-size: 16px; }
+    .sheet-card label { font-size: 12px; color: #8696a0; display: flex; flex-direction: column; gap: 4px; }
+    .sheet-card input[type="text"] { background: #111b21; color: #e9edef; border: 1px solid #2a3942; border-radius: 8px; padding: 9px 10px; font-size: 14px; }
+    .sheet-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sheet-btn { background: #2a3942; color: #e9edef; border: none; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .sheet-btn.save { background: #00a884; color: #0b141a; flex: 1; }
   </style>
 </head>
 <body>
@@ -126,13 +152,14 @@
   <div id="wa-view">
     <div class="wa-header">
       <div class="wa-left">
-        <div class="wa-dp">♥</div>
+        <div id="hdr-dp" class="wa-dp">P</div>
         <div class="wa-info">
-          <div class="wa-name">My Love</div>
+          <div id="hdr-name" class="wa-name">Partner</div>
           <div id="wa-status" class="wa-sub">offline queue ready</div>
         </div>
       </div>
       <div class="wa-actions">
+        <button class="wa-icon" onclick="openSheet()">Edit</button>
         <button class="wa-icon" onclick="startCall(false)">Call</button>
         <button class="wa-icon" onclick="startCall(true)">Video</button>
         <button id="end-call" class="wa-icon danger" style="display:none;" onclick="endCall()">End</button>
@@ -145,9 +172,7 @@
       <video id="local-v" autoplay playsinline muted></video>
     </div>
 
-    <div id="chat-list">
-      <div class="date-pill">End-to-end vault · newstart2026</div>
-    </div>
+    <div id="chat-list"></div>
 
     <div class="wa-footer">
       <div class="wa-pill">
@@ -157,6 +182,28 @@
         <input id="msg-input" type="text" placeholder="Message" onkeydown="if(event.key==='Enter') sendMsg()">
       </div>
       <button class="wa-send" onclick="sendMsg()">➤</button>
+    </div>
+  </div>
+
+  <!-- Customize Names, DP & Wallpaper -->
+  <div id="sheet" onclick="if(event.target===this) closeSheet()">
+    <div class="sheet-card">
+      <h3>Chat Settings</h3>
+      <label>Your display name <input id="inp-my-name" type="text"></label>
+      <label>Partner display name <input id="inp-partner-name" type="text"></label>
+      <div class="sheet-row">
+        <input type="file" id="dp-my-file" accept="image/*" style="display:none" onchange="pickAsset(event,'my_avatar')">
+        <button class="sheet-btn" onclick="document.getElementById('dp-my-file').click()">Your DP</button>
+        <input type="file" id="dp-partner-file" accept="image/*" style="display:none" onchange="pickAsset(event,'partner_avatar')">
+        <button class="sheet-btn" onclick="document.getElementById('dp-partner-file').click()">Partner DP</button>
+        <input type="file" id="bg-file" accept="image/*" style="display:none" onchange="pickAsset(event,'wallpaper')">
+        <button class="sheet-btn" onclick="document.getElementById('bg-file').click()">Wallpaper</button>
+        <button class="sheet-btn" onclick="clearWallpaper()">Reset BG</button>
+      </div>
+      <div class="sheet-row">
+        <button class="sheet-btn" onclick="closeSheet()">Cancel</button>
+        <button class="sheet-btn save" onclick="savePrefs()">Save</button>
+      </div>
     </div>
   </div>
 
@@ -172,14 +219,18 @@
     return id;
   })();
 
-  const STORE_KEY = 'wa_vault_msgs_v4';
-  let messages = (() => {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); }
-    catch { return []; }
+  const STORE_KEY = 'wa_vault_msgs_v5';
+  const PREFS_KEY = 'wa_vault_prefs_v5';
+
+  let messages = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); } catch { return []; } })();
+  let prefs = (() => {
+    try {
+      return Object.assign({ my_name: 'You', partner_name: 'Partner', my_avatar: '', partner_avatar: '', wallpaper: '' },
+        JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'));
+    } catch { return { my_name: 'You', partner_name: 'Partner', my_avatar: '', partner_avatar: '', wallpaper: '' }; }
   })();
-  let viewOnce = false;
-  let syncTimer = null;
-  let syncing = false;
+
+  let viewOnce = false, syncTimer = null, syncing = false;
 
   // Calculator disguise
   let expr = '', dotClicks = 0, dotT = null;
@@ -199,11 +250,64 @@
     } catch { scr.innerText = 'Err'; expr = ''; }
   }
 
+  function applyPrefsUI() {
+    document.getElementById('hdr-name').innerText = prefs.partner_name || 'Partner';
+    const dp = document.getElementById('hdr-dp');
+    if (prefs.partner_avatar) {
+      dp.innerHTML = `<img src="${prefs.partner_avatar}" class="wa-dp" style="width:40px;height:40px;">`;
+    } else {
+      dp.innerText = (prefs.partner_name || 'P').slice(0, 1).toUpperCase();
+    }
+    const wa = document.getElementById('wa-view');
+    if (prefs.wallpaper) {
+      wa.style.backgroundImage = `url("${prefs.wallpaper}")`;
+      wa.style.backgroundSize = 'cover';
+      wa.style.backgroundRepeat = 'no-repeat';
+    } else {
+      wa.style.backgroundImage = 'radial-gradient(rgba(255,255,255,0.045) 1px, transparent 0)';
+      wa.style.backgroundSize = '22px 22px';
+      wa.style.backgroundRepeat = 'repeat';
+    }
+  }
+
+  function openSheet() {
+    document.getElementById('inp-my-name').value = prefs.my_name;
+    document.getElementById('inp-partner-name').value = prefs.partner_name;
+    document.getElementById('sheet').style.display = 'flex';
+  }
+  function closeSheet() { document.getElementById('sheet').style.display = 'none'; }
+  function clearWallpaper() { prefs.wallpaper = ''; applyPrefsUI(); }
+
+  async function pickAsset(e, key) {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    prefs[key] = await compress(file, key === 'wallpaper' ? 1080 : 260, 0.72);
+    applyPrefsUI();
+  }
+
+  async function savePrefs() {
+    prefs.my_name = document.getElementById('inp-my-name').value.trim() || 'You';
+    prefs.partner_name = document.getElementById('inp-partner-name').value.trim() || 'Partner';
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+    applyPrefsUI();
+    renderAll();
+    closeSheet();
+    if (SB_URL && !SB_URL.includes('YOUR_PROJECT_REF')) {
+      sb(`room_prefs?room_code=eq.${ROOM}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ ...prefs, updated_at: new Date().toISOString() })
+      }).then(async (rows) => {
+        if (!rows || !rows.length) {
+          await sb('room_prefs', { method: 'POST', body: JSON.stringify({ room_code: ROOM, ...prefs }) });
+        }
+      }).catch(() => {});
+    }
+  }
+
   function saveLocal() {
     const slice = messages.slice(-120);
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(slice));
-    } catch {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(slice)); }
+    catch {
       const trimmed = slice.map((m, i) => (i < slice.length - 20 && m.kind === 'photo' ? { ...m, body: '' } : m));
       try { localStorage.setItem(STORE_KEY, JSON.stringify(trimmed)); } catch {}
     }
@@ -212,6 +316,7 @@
   function openWA() {
     document.getElementById('calc-view').style.display = 'none';
     document.getElementById('wa-view').style.display = 'flex';
+    applyPrefsUI();
     renderAll();
     flushQueueAndPull();
     clearInterval(syncTimer);
@@ -220,8 +325,7 @@
   }
 
   function lockApp() {
-    endCall();
-    clearInterval(syncTimer);
+    endCall(); clearInterval(syncTimer); closeSheet();
     document.getElementById('wa-view').style.display = 'none';
     document.getElementById('calc-view').style.display = 'flex';
   }
@@ -250,34 +354,45 @@
         statusEl.innerText = 'set SB_URL project ref first';
         return;
       }
-      const pending = messages.filter(m => m.sender === ME && !m.synced && m.body);
-      for (const item of pending) {
+      // Sync preferences if remote is newer
+      try {
+        const prefRows = await sb(`room_prefs?room_code=eq.${ROOM}&limit=1`);
+        if (prefRows && prefRows[0]) {
+          const rp = prefRows[0];
+          const localUpdated = Date.parse(prefs.updated_at || 0);
+          const remoteUpdated = Date.parse(rp.updated_at || 0);
+          if (remoteUpdated > localUpdated) {
+            prefs = { ...prefs, ...rp };
+            try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+            applyPrefsUI();
+          }
+        }
+      } catch {}
+
+      // Push queued messages
+      for (const item of messages.filter(m => m.sender === ME && !m.synced && !m.deleted_at && m.body)) {
         try {
           const [row] = await sb('secret_notes', {
             method: 'POST',
             body: JSON.stringify({
-              room_code: ROOM,
-              sender_tag: ME,
-              kind: item.kind,
-              body: item.body,
-              view_once: !!item.view_once
+              room_code: ROOM, sender_tag: ME, sender_name: prefs.my_name,
+              kind: item.kind, body: item.body, view_once: !!item.view_once
             })
           });
-          if (row) {
-            item.remote_id = row.id;
-            item.synced = true;
-            saveLocal();
-          }
-        } catch {
-          break;
-        }
+          if (row) { item.remote_id = row.id; item.synced = true; saveLocal(); }
+        } catch { break; }
       }
+
+      // Pull messages
       const rows = await sb(`secret_notes?room_code=eq.${ROOM}&order=created_at.asc&limit=120`);
       let changed = false;
       for (const row of rows) {
-        const existing = messages.find(m => m.remote_id === row.id);
-        if (existing) {
-          if (row.opened_at && !existing.opened_at) { existing.opened_at = row.opened_at; changed = true; }
+        const ex = messages.find(m => m.remote_id === row.id);
+        if (ex) {
+          if (ex.body !== row.body || ex.edited_at !== row.edited_at || ex.deleted_at !== row.deleted_at || ex.opened_at !== row.opened_at) {
+            ex.body = row.body; ex.edited_at = row.edited_at; ex.deleted_at = row.deleted_at; ex.opened_at = row.opened_at;
+            changed = true;
+          }
           continue;
         }
         if (row.sender_tag === ME) {
@@ -285,21 +400,16 @@
           if (localMatch) { localMatch.remote_id = row.id; localMatch.synced = true; changed = true; continue; }
         }
         messages.push({
-          local_id: 'r_' + row.id,
-          remote_id: row.id,
-          sender: row.sender_tag,
-          kind: row.kind,
-          body: row.body,
-          view_once: row.view_once,
-          opened_at: row.opened_at,
-          created_at: row.created_at,
-          synced: true
+          local_id: 'r_' + row.id, remote_id: row.id, sender: row.sender_tag,
+          sender_name: row.sender_name || '', kind: row.kind, body: row.body,
+          view_once: row.view_once, opened_at: row.opened_at, edited_at: row.edited_at,
+          deleted_at: row.deleted_at, created_at: row.created_at, synced: true
         });
         changed = true;
       }
       if (changed) { saveLocal(); renderAll(); }
-      const queuedLeft = messages.filter(m => m.sender === ME && !m.synced).length;
-      statusEl.innerText = queuedLeft ? `${queuedLeft} queued · offline` : 'online · synced';
+      const q = messages.filter(m => m.sender === ME && !m.synced && !m.deleted_at).length;
+      statusEl.innerText = q ? `${q} queued · offline` : 'online · synced';
     } catch {
       statusEl.innerText = 'offline · messages queued';
     } finally {
@@ -319,64 +429,100 @@
     inp.value = '';
     messages.push({
       local_id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-      sender: ME, kind: 'text', body: text, view_once: false,
+      sender: ME, sender_name: prefs.my_name, kind: 'text', body: text, view_once: false,
       created_at: new Date().toISOString(), synced: false
     });
-    saveLocal();
-    renderAll();
-    flushQueueAndPull();
+    saveLocal(); renderAll(); flushQueueAndPull();
   }
 
-  function compress(file) {
+  function compress(file, maxSide = 900, quality = 0.68) {
     return new Promise((res, rej) => {
       const r = new FileReader();
       r.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const max = 900;
           let { width, height } = img;
-          if (width > height && width > max) { height = Math.round(height * max / width); width = max; }
-          else if (height > max) { width = Math.round(width * max / height); height = max; }
+          if (width > height && width > maxSide) { height = Math.round(height * maxSide / width); width = maxSide; }
+          else if (height > maxSide) { width = Math.round(width * maxSide / height); height = maxSide; }
           const c = document.createElement('canvas');
           c.width = width; c.height = height;
           c.getContext('2d').drawImage(img, 0, 0, width, height);
-          res(c.toDataURL('image/jpeg', 0.68));
+          res(c.toDataURL('image/jpeg', quality));
         };
-        img.onerror = rej;
-        img.src = r.result;
+        img.onerror = rej; img.src = r.result;
       };
-      r.onerror = rej;
-      r.readAsDataURL(file);
+      r.onerror = rej; r.readAsDataURL(file);
     });
   }
 
   async function sendPhoto(e) {
-    const file = e.target.files[0];
-    e.target.value = '';
+    const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
     let body = '';
     try { body = await compress(file); } catch { return; }
-    const once = viewOnce;
-    if (once) toggleOnce();
+    const once = viewOnce; if (once) toggleOnce();
     messages.push({
       local_id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-      sender: ME, kind: 'photo', body, view_once: once,
+      sender: ME, sender_name: prefs.my_name, kind: 'photo', body, view_once: once,
       created_at: new Date().toISOString(), synced: false
     });
-    saveLocal();
-    renderAll();
-    flushQueueAndPull();
+    saveLocal(); renderAll(); flushQueueAndPull();
+  }
+
+  async function editMsg(localId) {
+    const m = messages.find(x => x.local_id === localId);
+    if (!m || m.sender !== ME || m.kind !== 'text' || m.deleted_at) return;
+    const next = prompt('Edit message:', m.body);
+    if (next === null) return;
+    const trimmed = next.trim();
+    if (!trimmed || trimmed === m.body) return;
+    m.body = trimmed;
+    m.edited_at = new Date().toISOString();
+    saveLocal(); renderAll();
+    if (m.remote_id && SB_URL && !SB_URL.includes('YOUR_PROJECT_REF')) {
+      sb(`secret_notes?id=eq.${m.remote_id}`, {
+        method: 'PATCH', body: JSON.stringify({ body: m.body, edited_at: m.edited_at })
+      }).catch(() => {});
+    }
+  }
+
+  async function deleteMsg(localId) {
+    const m = messages.find(x => x.local_id === localId);
+    if (!m || m.sender !== ME) return;
+    m.deleted_at = new Date().toISOString();
+    m.body = '';
+    saveLocal(); renderAll();
+    if (m.remote_id && SB_URL && !SB_URL.includes('YOUR_PROJECT_REF')) {
+      sb(`secret_notes?id=eq.${m.remote_id}`, {
+        method: 'PATCH', body: JSON.stringify({ body: '', deleted_at: m.deleted_at })
+      }).catch(() => {});
+    }
   }
 
   function renderAll() {
     const list = document.getElementById('chat-list');
-    list.innerHTML = '<div class="date-pill">End-to-end vault · newstart2026</div>';
+    list.innerHTML = `<div class="date-pill">${prefs.my_name} ↔ ${prefs.partner_name} · newstart2026</div>`;
     for (const m of messages) {
       const mine = m.sender === ME;
-      const div = document.createElement('div');
-      div.className = `bubble ${mine ? 'out' : 'in'}`;
+      const row = document.createElement('div');
+      row.className = `msg-row ${mine ? 'out' : 'in'}`;
 
-      if (m.kind === 'photo') {
+      const avatarSrc = mine ? prefs.my_avatar : prefs.partner_avatar;
+      const dp = document.createElement('div');
+      dp.className = 'row-dp';
+      if (avatarSrc) dp.innerHTML = `<img src="${avatarSrc}" class="row-dp">`;
+      else dp.innerText = (mine ? prefs.my_name : prefs.partner_name).slice(0, 1).toUpperCase();
+      if (!mine) row.appendChild(dp);
+
+      const div = document.createElement('div');
+      div.className = 'bubble';
+
+      if (m.deleted_at) {
+        const s = document.createElement('span');
+        s.className = 'del-tag';
+        s.innerText = 'Message deleted';
+        div.appendChild(s);
+      } else if (m.kind === 'photo') {
         if ((m.view_once && m.opened_at) || !m.body) {
           const tag = document.createElement('span');
           tag.className = 'once-tag';
@@ -404,13 +550,33 @@
         div.append(document.createTextNode(m.body));
       }
 
+      if (mine && !m.deleted_at) {
+        const ctrl = document.createElement('div');
+        ctrl.className = 'msg-ctrl';
+        if (m.kind === 'text') {
+          const eb = document.createElement('button');
+          eb.innerText = 'Edit';
+          eb.onclick = () => editMsg(m.local_id);
+          ctrl.appendChild(eb);
+        }
+        const db = document.createElement('button');
+        db.innerText = 'Delete';
+        db.onclick = () => deleteMsg(m.local_id);
+        ctrl.appendChild(db);
+        div.appendChild(ctrl);
+      }
+
       const meta = document.createElement('span');
       meta.className = 'meta';
       const t = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const ed = m.edited_at && !m.deleted_at ? 'edited · ' : '';
       const tick = mine ? (m.synced ? '<span class="ticks-ok">✓✓</span>' : '<span class="ticks-q">🕒</span>') : '';
-      meta.innerHTML = `${t} ${tick}`;
+      meta.innerHTML = `${ed}${t} ${tick}`;
       div.appendChild(meta);
-      list.appendChild(div);
+
+      row.appendChild(div);
+      if (mine) row.appendChild(dp);
+      list.appendChild(row);
     }
     list.scrollTop = list.scrollHeight;
   }

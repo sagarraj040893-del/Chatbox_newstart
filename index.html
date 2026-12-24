@@ -7,7 +7,6 @@
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#0b141a">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Calculator">
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
@@ -210,7 +209,7 @@
 <script>
   const ROOM = 'newstart2026';
   const PIN = '2026';
-  const SB_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+  const SB_URL = 'https://jbuinfomwswtenahjgpu.supabase.co';
   const SB_KEY = 'sb_publishable_4hoZ_Q_x55-Fpghp25LPbg_oW_wRxz_';
 
   const ME = localStorage.getItem('wa_me') || (() => {
@@ -292,7 +291,7 @@
     applyPrefsUI();
     renderAll();
     closeSheet();
-    if (SB_URL && !SB_URL.includes('YOUR_PROJECT_REF')) {
+    if (SB_URL && SB_KEY) {
       sb(`room_prefs?room_code=eq.${ROOM}`, {
         method: 'PATCH',
         body: JSON.stringify({ ...prefs, updated_at: new Date().toISOString() })
@@ -350,11 +349,10 @@
     syncing = true;
     const statusEl = document.getElementById('wa-status');
     try {
-      if (!SB_URL || SB_URL.includes('YOUR_PROJECT_REF')) {
-        statusEl.innerText = 'set SB_URL project ref first';
+      if (!SB_URL || !SB_KEY) {
+        statusEl.innerText = navigator.onLine ? 'online · local only' : 'offline · saved locally';
         return;
       }
-      // Sync preferences if remote is newer
       try {
         const prefRows = await sb(`room_prefs?room_code=eq.${ROOM}&limit=1`);
         if (prefRows && prefRows[0]) {
@@ -369,7 +367,6 @@
         }
       } catch {}
 
-      // Push queued messages
       for (const item of messages.filter(m => m.sender === ME && !m.synced && !m.deleted_at && m.body)) {
         try {
           const [row] = await sb('secret_notes', {
@@ -383,7 +380,6 @@
         } catch { break; }
       }
 
-      // Pull messages
       const rows = await sb(`secret_notes?room_code=eq.${ROOM}&order=created_at.asc&limit=120`);
       let changed = false;
       for (const row of rows) {
@@ -479,7 +475,7 @@
     m.body = trimmed;
     m.edited_at = new Date().toISOString();
     saveLocal(); renderAll();
-    if (m.remote_id && SB_URL && !SB_URL.includes('YOUR_PROJECT_REF')) {
+    if (m.remote_id && SB_URL && SB_KEY) {
       sb(`secret_notes?id=eq.${m.remote_id}`, {
         method: 'PATCH', body: JSON.stringify({ body: m.body, edited_at: m.edited_at })
       }).catch(() => {});
@@ -492,7 +488,7 @@
     m.deleted_at = new Date().toISOString();
     m.body = '';
     saveLocal(); renderAll();
-    if (m.remote_id && SB_URL && !SB_URL.includes('YOUR_PROJECT_REF')) {
+    if (m.remote_id && SB_URL && SB_KEY) {
       sb(`secret_notes?id=eq.${m.remote_id}`, {
         method: 'PATCH', body: JSON.stringify({ body: '', deleted_at: m.deleted_at })
       }).catch(() => {});

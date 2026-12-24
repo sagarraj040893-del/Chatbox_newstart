@@ -235,7 +235,6 @@
 
   let viewOnce = false, syncTimer = null, syncing = false;
 
-  // Calculator disguise
   let expr = '', dotClicks = 0, dotT = null;
   const scr = document.getElementById('calc-screen');
   document.getElementById('calc-dot').onclick = () => {
@@ -353,16 +352,14 @@
   }
 
   async function sb(path, opts = {}) {
-    const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
-      ...opts,
-      headers: {
-        apikey: SB_KEY,
-        Authorization: `Bearer ${SB_KEY}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=representation',
-        ...(opts.headers || {})
-      }
-    });
+    const headers = {
+      apikey: SB_KEY,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+      ...(opts.headers || {})
+    };
+    if (SB_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SB_KEY}`;
+    const r = await fetch(`${SB_URL}/rest/v1/${path}`, { ...opts, headers });
     if (!r.ok) {
       const txt = await r.text().catch(() => '');
       throw new Error(`HTTP ${r.status}: ${txt.slice(0, 60)}`);
